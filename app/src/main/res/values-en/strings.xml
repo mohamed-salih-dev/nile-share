@@ -65,4 +65,16 @@
     <string name="error_nothing_selected">Nothing selected</string>
     <string name="error_share_failed">Sharing failed</string>
     <string name="encrypted_note">Sharing goes through another app (WhatsApp, Telegram, Drive). Encryption here is system-level and in transit, not end-to-end.</string>
+    <string name="encrypt_label">Encrypt files before sharing</string>
+    <string name="encrypt_key">Encryption key</string>
+    <string name="encrypt_generate">Generate key</string>
+    <string name="encrypt_hint">Type a key or leave empty to generate one</string>
+    <string name="encrypt_key_title">Send this key in a separate message</string>
+    <string name="encrypt_key_body">The file is sealed with AES-256-GCM. The receiver needs this key to open it. The key is not inside the file.</string>
+    <string name="encrypt_working">Encrypting…</string>
+    <string name="decrypt_title">Decrypt a file</string>
+    <string name="decrypt_pick">Pick a .nshare file</string>
+    <string name="decrypt_run">Decrypt</string>
+    <string name="decrypt_failed">Wrong key, or the file was not sealed this way</string>
+    <string name="decrypt_done">Decrypted</string>
 </resources>

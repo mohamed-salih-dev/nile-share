@@ -45,6 +45,7 @@ fun AppRoot(prefs: Prefs, themeMode: Int, onThemeChange: (Int) -> Unit) {
         "contacts" -> stringResource(R.string.card_contacts)
         "apps" -> stringResource(R.string.card_apps)
         "text" -> stringResource(R.string.card_text)
+        "decrypt" -> stringResource(R.string.decrypt_title)
         else -> when (tab) {
             0 -> stringResource(R.string.tab_share)
             1 -> stringResource(R.string.tab_history)
@@ -106,6 +107,7 @@ fun AppRoot(prefs: Prefs, themeMode: Int, onThemeChange: (Int) -> Unit) {
                 route == "contacts" -> ContactsScreen(prefs, done)
                 route == "apps" -> AppsScreen(prefs, done)
                 route == "text" -> TextScreen(prefs, done)
+                route == "decrypt" -> DecryptScreen(prefs, done)
                 tab == 0 -> ShareHome(onOpen = { route = it })
                 tab == 1 -> HistoryScreen(prefs)
                 tab == 2 -> SettingsScreen(

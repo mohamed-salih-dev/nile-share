@@ -7,6 +7,11 @@ Android file-sharing app: share any file, photos, contacts (vCard), apps (Play l
 - No APK extraction of installed apps. The "APK" button copies the APK of an app already on the device, when Android allows reading it.
 - No install of received packages (no REQUEST_INSTALL_PACKAGES), so no Permissions Declaration Form is needed for Play.
 
+## Encrypted sharing
+"Encrypt files before sharing" seals each selected file into a `.nshare` container before it leaves the app: AES-256-GCM with a key derived by PBKDF2-HMAC-SHA256 (150,000 iterations, per-file salt and IV). The key is shown once and must be sent through a different channel, so the receiving app or server never sees both halves. `core/CryptoBox.kt` holds the format; the "Decrypt a file" screen reverses it.
+
+This is what makes the payload end-to-end encrypted. Everything else is transport: the system share sheet hands the file to whichever app you pick, and that app's own encryption (for example TLS) protects it from there. Nile Share has no server and uploads nothing.
+
 ## Ads
 `app/build.gradle.kts` reads `admobAppId` and `admobBannerId` Gradle properties and falls back to Google's official test IDs, so the app builds and runs without an AdMob account. Supply real IDs with `-PadmobAppId=... -PadmobBannerId=...` or the `ADMOB_APP_ID` / `ADMOB_BANNER_ID` repository secrets.
 

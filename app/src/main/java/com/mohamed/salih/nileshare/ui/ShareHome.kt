@@ -37,7 +37,8 @@ fun ShareHome(onOpen: (String) -> Unit) {
         Entry("photos", R.string.card_photos, R.string.card_photos_desc, R.drawable.ic_photo),
         Entry("contacts", R.string.card_contacts, R.string.card_contacts_desc, R.drawable.ic_person),
         Entry("apps", R.string.card_apps, R.string.card_apps_desc, R.drawable.ic_apps),
-        Entry("text", R.string.card_text, R.string.card_text_desc, R.drawable.ic_text)
+        Entry("text", R.string.card_text, R.string.card_text_desc, R.drawable.ic_text),
+        Entry("decrypt", R.string.decrypt_title, R.string.decrypt_pick, R.drawable.ic_lock)
     )
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),

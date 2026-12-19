@@ -65,4 +65,16 @@
     <string name="error_nothing_selected">مختارتش حاجة</string>
     <string name="error_share_failed">المشاركة فشلت</string>
     <string name="encrypted_note">المشاركة بتتم عن طريق تطبيق تاني (واتساب، تليجرام، درايف). التشفير هنا بيحصل على مستوى النظام والنقل، مش تشفير من طرف لطرف.</string>
+    <string name="encrypt_label">تشفير الملفات قبل المشاركة</string>
+    <string name="encrypt_key">مفتاح التشفير</string>
+    <string name="encrypt_generate">ولّد مفتاح</string>
+    <string name="encrypt_hint">اكتب مفتاح أو سيبه فاضي ونولّد واحد</string>
+    <string name="encrypt_key_title">ابعت المفتاح ده في رسالة تانية</string>
+    <string name="encrypt_key_body">الملف اتشفّر بـ AES-256-GCM. اللي هيستلمه محتاج المفتاح ده عشان يفتحه. المفتاح مش جوه الملف.</string>
+    <string name="encrypt_working">بيشفّر…</string>
+    <string name="decrypt_title">فك تشفير ملف</string>
+    <string name="decrypt_pick">اختار ملف .nshare</string>
+    <string name="decrypt_run">فك التشفير</string>
+    <string name="decrypt_failed">المفتاح غلط أو الملف مش مشفّر بالطريقة دي</string>
+    <string name="decrypt_done">اتفك تشفيره</string>
 </resources>
