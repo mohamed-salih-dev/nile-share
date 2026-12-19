@@ -135,4 +135,11 @@
     <string name="chat_reconnect">Reconnect</string>
     <string name="chat_open">Open chat</string>
     <string name="chat_empty">No messages yet — send the first one</string>
+    <string name="myfiles_device">Device</string>
+    <string name="myfiles_need_perm">To list your photos, videos or audio, Android asks for read access. The app reads the list so you can pick — it does not upload or send anything on its own.</string>
+    <string name="myfiles_allow">Allow read access</string>
+    <string name="myfiles_no_files">No files of this type</string>
+    <string name="myfiles_apk_hint">No APK files visible in storage. You can pick one yourself.</string>
+    <string name="myfiles_pick_file">Pick a file</string>
+    <string name="action_send">Send</string>
 </resources>

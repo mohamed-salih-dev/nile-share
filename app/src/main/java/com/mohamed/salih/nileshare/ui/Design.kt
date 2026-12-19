@@ -6,9 +6,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -16,6 +18,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,7 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,6 +43,7 @@ data class AppPalette(
     val bgMid: Color,
     val bgBottom: Color,
     val card: Color,
+    val cardTop: Color,
     val cardBorder: Color,
     val text: Color,
     val textDim: Color,
@@ -48,8 +56,9 @@ val DarkPalette = AppPalette(
     bgTop = Color(0xFF050B2E),
     bgMid = Color(0xFF0B1F63),
     bgBottom = Color(0xFF03061A),
-    card = Color(0x14FFFFFF),
-    cardBorder = Color(0x2BFFFFFF),
+    card = Color(0x26FFFFFF),
+    cardTop = Color(0x3DFFFFFF),
+    cardBorder = Color(0x4DFFFFFF),
     text = Color(0xFFEAF2FF),
     textDim = Color(0xFF9DB0D6),
     accent = Color(0xFF22D3EE),
@@ -62,7 +71,8 @@ val LightPalette = AppPalette(
     bgMid = Color(0xFFD9E6FF),
     bgBottom = Color(0xFFF7FAFF),
     card = Color(0xFFFFFFFF),
-    cardBorder = Color(0x1F0B1F5C),
+    cardTop = Color(0xFFFFFFFF),
+    cardBorder = Color(0x2E0B1F5C),
     text = Color(0xFF0B1633),
     textDim = Color(0xFF4A5A7A),
     accent = Color(0xFF0E7490),
@@ -109,7 +119,7 @@ fun GlassCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
     Column(
         modifier
             .clip(RoundedCornerShape(24.dp))
-            .background(p.card)
+            .background(Brush.verticalGradient(listOf(p.cardTop, p.card)))
             .border(1.dp, p.cardBorder, RoundedCornerShape(24.dp))
             .padding(16.dp),
         content = content
@@ -139,6 +149,61 @@ fun NeonTile(color: Color, icon: Painter, label: String, onClick: () -> Unit) {
             color = LocalPalette.current.text,
             textAlign = TextAlign.Center,
             lineHeight = 14.sp
+        )
+    }
+}
+
+@Composable
+fun NeonChip(label: String, selected: Boolean, onClick: () -> Unit, color: Color = LocalPalette.current.accent) {
+    val p = LocalPalette.current
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                if (selected) Brush.linearGradient(listOf(color, color.copy(alpha = 0.55f)))
+                else Brush.linearGradient(listOf(p.card, p.card))
+            )
+            .border(1.dp, if (selected) Color.White.copy(alpha = 0.40f) else p.cardBorder, RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) Color.White else p.textDim,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+        )
+    }
+}
+
+@Composable
+fun SearchBar(value: String, onValueChange: (String) -> Unit, placeholder: String) {
+    val p = LocalPalette.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Brush.verticalGradient(listOf(p.cardTop, p.card)))
+            .border(1.dp, p.cardBorder, RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Filled.Search, contentDescription = null, tint = p.textDim, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyMedium.copy(color = p.text),
+            cursorBrush = SolidColor(p.accent),
+            decorationBox = { inner ->
+                if (value.isEmpty()) {
+                    Text(placeholder, style = MaterialTheme.typography.bodyMedium, color = p.textDim)
+                }
+                inner()
+            },
+            modifier = Modifier.weight(1f)
         )
     }
 }

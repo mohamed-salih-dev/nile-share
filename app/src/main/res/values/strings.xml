@@ -135,4 +135,11 @@
     <string name="chat_reconnect">إعادة الاتصال</string>
     <string name="chat_open">افتح المحادثة</string>
     <string name="chat_empty">لسه مفيش رسائل — ابعت أول رسالة</string>
+    <string name="myfiles_device">الجهاز</string>
+    <string name="myfiles_need_perm">عشان نعرض صورك أو فيديوهاتك أو ملفاتك الصوتية، أندرويد بيطلب صلاحية القراءة. التطبيق بيقرا القائمة عشان إنت تختار — مش بيرفع حاجة ولا بيبعت حاجة لوحده.</string>
+    <string name="myfiles_allow">اسمح بالقراءة</string>
+    <string name="myfiles_no_files">مفيش ملفات من النوع ده</string>
+    <string name="myfiles_apk_hint">مفيش ملفات APK ظاهرة في التخزين. تقدر تختار ملف APK بنفسك.</string>
+    <string name="myfiles_pick_file">اختار ملف</string>
+    <string name="action_send">إرسال</string>
 </resources>

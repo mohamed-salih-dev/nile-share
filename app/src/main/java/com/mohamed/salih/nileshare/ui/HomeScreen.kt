@@ -229,7 +229,7 @@ private fun SendHero(onOpen: (String) -> Unit) {
                     Brush.linearGradient(listOf(p.accent.copy(alpha = 0.95f), blue, p.accent2.copy(alpha = 0.85f)))
                 )
                 .border(2.dp, Color.White.copy(alpha = 0.35f), CircleShape)
-                .clickable { onOpen("files") },
+                .clickable { onOpen("send") },
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {

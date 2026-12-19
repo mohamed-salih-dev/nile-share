@@ -136,6 +136,10 @@ fun AppRoot(
                                 if (target == "nearby") session.reset()
                                 route = target
                             }
+                            tab == 1 -> MyFilesScreen(prefs) { uris ->
+                                session.offerFiles(uris)
+                                route = "nearby"
+                            }
                             tab == 0 -> HomeScreen(
                                 prefs = prefs,
                                 device = device,
@@ -145,7 +149,15 @@ fun AppRoot(
                                 onMenu = { route = "menu" },
                                 onBell = { route = "notif" }
                             )
-                            else -> MyFilesScreen(prefs)
+                            else -> HomeScreen(
+                                prefs = prefs,
+                                device = device,
+                                onOpen = { target ->
+                                    if (target == "myfiles") tab = 1 else route = target
+                                },
+                                onMenu = { route = "menu" },
+                                onBell = { route = "notif" }
+                            )
                         }
                     }
                 }
