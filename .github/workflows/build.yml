@@ -19,9 +19,15 @@ jobs:
         uses: android-actions/setup-android@v3
 
       - name: Restore keystore
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$GITHUB_WORKSPACE/app/keystore.jks"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/app/keystore.jks"
+            echo "keystore restored"
+          else
+            echo "no keystore secret; release build will be unsigned"
+          fi
 
       - name: Build AAB and APK
         env:
