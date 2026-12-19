@@ -57,6 +57,7 @@ fun AppRoot(
     val title = when (route) {
         "send" -> stringResource(R.string.send_title)
         "nearby" -> "الأجهزة القريبة"
+        "chat" -> stringResource(R.string.chat_title)
         "notif" -> stringResource(R.string.notif_title)
         "receive" -> stringResource(R.string.receive_title)
         "decrypt" -> stringResource(R.string.decrypt_title)
@@ -122,7 +123,8 @@ fun AppRoot(
                                 session.offerFiles(uris)
                                 route = "nearby"
                             }
-                            route == "nearby" -> NearbyScreen(session) { route = "" }
+                            route == "nearby" -> NearbyScreen(session, onChat = { route = "chat" }) { route = "" }
+                            route == "chat" -> ChatScreen(session) { route = "" }
                             route == "notif" -> NotificationsScreen()
                             route == "receive" -> ReceiveScreen(prefs, incoming) {
                                 onConsumeIncoming()

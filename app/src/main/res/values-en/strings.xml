@@ -129,4 +129,10 @@
     <string name="action_open">Open</string>
     <string name="action_delete">Delete</string>
     <string name="deleted">Deleted</string>
+    <string name="chat_title">Chat</string>
+    <string name="chat_hint">Type a message…</string>
+    <string name="chat_offline">No connection right now</string>
+    <string name="chat_reconnect">Reconnect</string>
+    <string name="chat_open">Open chat</string>
+    <string name="chat_empty">No messages yet — send the first one</string>
 </resources>

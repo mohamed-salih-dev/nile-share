@@ -7,12 +7,16 @@ import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 
 /**
  * Holds one nearby-transfer session: discovery, the Wi-Fi Direct group, the
  * socket link and its progress. State is Compose-observable so screens just read it.
  */
+data class ChatMsg(val text: String, val mine: Boolean, val time: Long, val delivered: Boolean)
+
 class TransferSession(private val ctx: Context) {
 
     private val wifi = WifiDirect(ctx)
@@ -49,6 +53,11 @@ class TransferSession(private val ctx: Context) {
     @Volatile
     private var decision: Boolean? = null
 
+    var messages by mutableStateOf<List<ChatMsg>>(emptyList())
+        private set
+    var lastPeer: Peer? = null
+        private set
+
     private var sendUris: List<Uri> = emptyList()
     private var sendNames: List<String> = emptyList()
     private var sendSizes: List<Long> = emptyList()
@@ -81,7 +90,66 @@ class TransferSession(private val ctx: Context) {
         error = null
         phase = "connecting"
         peerName = peer.name
+        lastPeer = peer
+        loadChat(peer.name)
         wifi.connect(peer)
+    }
+
+    fun reconnect() {
+        val peer = lastPeer ?: return
+        phase = "connecting"
+        connect(peer)
+    }
+
+    fun sendChat(text: String) {
+        val l = link ?: run {
+            error = "مفيش اتصال"
+            return
+        }
+        if (text.isBlank()) return
+        try {
+            synchronized(writeLock) { l.sendChat(text) }
+            val msg = ChatMsg(text, true, System.currentTimeMillis(), true)
+            messages = messages + msg
+            saveChat()
+        } catch (e: Exception) {
+            error = "الرسالة ما اتبعتتش"
+        }
+    }
+
+    private fun addIncoming(text: String) {
+        messages = messages + ChatMsg(text, false, System.currentTimeMillis(), true)
+        saveChat()
+        val l = link ?: return
+        try {
+            synchronized(writeLock) { l.sendAck() }
+        } catch (e: Exception) {
+            // ignore
+        }
+    }
+
+    private fun chatKey() = "chat_" + (peerName.ifBlank { "peer" })
+
+    private fun loadChat(peer: String) {
+        messages = emptyList()
+        val raw = ctx.getSharedPreferences("nile_share", Context.MODE_PRIVATE).getString(chatKey(), null) ?: return
+        try {
+            val arr = JSONArray(raw)
+            messages = (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                ChatMsg(o.optString("t"), o.optBoolean("m"), o.optLong("ts"), true)
+            }
+        } catch (e: Exception) {
+            messages = emptyList()
+        }
+    }
+
+    private fun saveChat() {
+        val arr = JSONArray()
+        messages.takeLast(200).forEach {
+            arr.put(JSONObject().put("t", it.text).put("m", it.mine).put("ts", it.time))
+        }
+        ctx.getSharedPreferences("nile_share", Context.MODE_PRIVATE).edit().putString(chatKey(), arr.toString()).apply()
     }
 
     private fun onConnection(info: WifiP2pInfo?) {
@@ -175,7 +243,8 @@ class TransferSession(private val ctx: Context) {
                         phase = "receiving"
                     },
                     onProgress = { done -> updateProgress(done) },
-                    onChat = { }
+                    onChat = { text -> addIncoming(text) },
+                    onAck = { }
                 )
                 if (phase == "receiving") {
                     phase = "done"

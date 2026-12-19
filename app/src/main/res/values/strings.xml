@@ -129,4 +129,10 @@
     <string name="action_open">فتح</string>
     <string name="action_delete">حذف</string>
     <string name="deleted">اتحذف</string>
+    <string name="chat_title">المحادثة</string>
+    <string name="chat_hint">اكتب رسالة…</string>
+    <string name="chat_offline">مفيش اتصال دلوقتي</string>
+    <string name="chat_reconnect">إعادة الاتصال</string>
+    <string name="chat_open">افتح المحادثة</string>
+    <string name="chat_empty">لسه مفيش رسائل — ابعت أول رسالة</string>
 </resources>

@@ -82,6 +82,11 @@ class Link private constructor(private val socket: Socket) {
 
     fun readDecision(): Boolean = input.readUTF() == "ACCEPT"
 
+    fun sendAck() {
+        output.writeUTF("ACK")
+        output.flush()
+    }
+
     fun sendChat(text: String) {
         output.writeUTF("CHAT")
         output.writeUTF(text)
@@ -119,7 +124,8 @@ class Link private constructor(private val socket: Socket) {
         onDecision: (Boolean) -> Unit,
         onFileStart: (String, Long) -> Unit,
         onProgress: (Long) -> Unit,
-        onChat: (String) -> Unit
+        onChat: (String) -> Unit,
+        onAck: () -> Unit
     ) {
         dir.mkdirs()
         var total = 0L
@@ -158,6 +164,7 @@ class Link private constructor(private val socket: Socket) {
                 "ACCEPT" -> onDecision(true)
                 "REJECT" -> onDecision(false)
                 "CHAT" -> onChat(input.readUTF())
+                "ACK" -> onAck()
                 "DONE", "BYE" -> return
                 else -> return
             }

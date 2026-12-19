@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.mohamed.salih.nileshare.core.TransferSession
 import com.mohamed.salih.nileshare.core.WifiDirect
@@ -40,7 +41,7 @@ private fun human(bytes: Long): String = when {
 }
 
 @Composable
-fun NearbyScreen(session: TransferSession, onDone: () -> Unit) {
+fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Unit) {
     val ctx = LocalContext.current
     val p = LocalPalette.current
     var tick by remember { mutableIntStateOf(0) }
@@ -104,6 +105,8 @@ fun NearbyScreen(session: TransferSession, onDone: () -> Unit) {
                 GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                     Text("متصل بـ ${session.peerName}", style = MaterialTheme.typography.titleSmall, color = p.accent2)
                     Text("الملفات هتتبعت على الاتصال المحلي ده", style = MaterialTheme.typography.bodySmall, color = p.textDim)
+                    Spacer(Modifier.height(10.dp))
+                    Button(onClick = onChat) { Text(stringResource(com.mohamed.salih.nileshare.R.string.chat_open)) }
                 }
             }
 
@@ -157,7 +160,10 @@ fun NearbyScreen(session: TransferSession, onDone: () -> Unit) {
                     Text("خلص", style = MaterialTheme.typography.titleMedium, color = p.accent2)
                     Text("${human(session.bytesDone)} اتنقلوا", style = MaterialTheme.typography.bodySmall, color = p.textDim)
                     Spacer(Modifier.height(10.dp))
-                    Button(onClick = { session.reset(); onDone() }) { Text("تمام") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { session.reset(); onDone() }) { Text("تمام") }
+                        OutlinedButton(onClick = onChat) { Text(stringResource(com.mohamed.salih.nileshare.R.string.chat_open)) }
+                    }
                 }
             }
 
