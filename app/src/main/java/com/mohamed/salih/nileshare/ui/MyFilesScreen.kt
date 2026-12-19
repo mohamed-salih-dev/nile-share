@@ -18,7 +18,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -57,14 +62,7 @@ private fun human(bytes: Long): String = when {
     else -> "$bytes B"
 }
 
-private fun catColor(key: String): Color = when (key) {
-    "image" -> Color(0xFF7C3AED)
-    "video" -> Color(0xFF22C55E)
-    "apk" -> Color(0xFFF97316)
-    "docs" -> Color(0xFF2563EB)
-    "audio" -> Color(0xFF14B8A6)
-    else -> Color(0xFF0EA5E9)
-}
+private fun catColor(key: String): Color = categoryColor(key)
 
 @Composable
 fun MyFilesScreen(prefs: Prefs, onSend: (List<Uri>) -> Unit) {
@@ -76,6 +74,8 @@ fun MyFilesScreen(prefs: Prefs, onSend: (List<Uri>) -> Unit) {
     var query by remember { mutableStateOf("") }
     var tick by remember { mutableIntStateOf(0) }
     var files by remember { mutableStateOf(store.list("in")) }
+    var actionItem by remember { mutableStateOf<MediaItem?>(null) }
+    var actionApp by remember { mutableStateOf<AppEntry?>(null) }
 
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { tick++ }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { res ->
@@ -145,51 +145,39 @@ fun MyFilesScreen(prefs: Prefs, onSend: (List<Uri>) -> Unit) {
                             Text(stringResource(R.string.myfiles_allow))
                         }
                     }
-                } else if (cat == "apk") {
-                    LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
-                        item {
-                            TextButton(onClick = { filePicker.launch(arrayOf("application/vnd.android.package-archive")) }) {
-                                Text(stringResource(R.string.myfiles_pick_file))
-                            }
-                        }
-                        items(apps) { app ->
-                            GlassCard(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    val bmp = remember(app.pkg) { app.icon.toBitmap(72, 72).asImageBitmap() }
-                                    Image(bmp, contentDescription = null, modifier = Modifier.size(36.dp))
-                                    Spacer(Modifier.width(10.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(app.label, style = MaterialTheme.typography.bodyMedium, color = p.text)
-                                        Text("تطبيق متسطّب", style = MaterialTheme.typography.bodySmall, color = p.textDim)
-                                    }
-                                }
-                                Row {
-                                    TextButton(onClick = {
-                                        ShareEngine.shareText(ctx, AppsRepo.playLink(app.pkg), ctx.getString(R.string.action_share))
-                                    }) { Text(stringResource(R.string.apps_share_link)) }
-                                    TextButton(onClick = { ShareEngine.shareApk(ctx, app.pkg) }) {
-                                        Text(stringResource(R.string.action_send))
-                                    }
-                                }
-                            }
-                        }
-                        items(apks) { item ->
-                            MediaRow(item, onSend = { onSend(listOf(item.uri)) }, onShare = {
-                                ShareEngine.shareUris(ctx, listOf(item.uri), item.mime, ctx.getString(R.string.action_share))
-                            })
-                        }
-                        if (apps.isEmpty() && apks.isEmpty()) {
-                            item { Text(stringResource(R.string.myfiles_apk_hint), style = MaterialTheme.typography.bodySmall, color = p.textDim) }
+                    Spacer(Modifier.height(8.dp))
+                }
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 74.dp),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(bottom = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        TextButton(onClick = { filePicker.launch(arrayOf("*/*")) }) {
+                            Text(stringResource(R.string.myfiles_pick_file))
                         }
                     }
-                } else if (media.isEmpty()) {
-                    Text(stringResource(R.string.myfiles_no_files), style = MaterialTheme.typography.bodySmall, color = p.textDim)
-                } else {
-                    LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
-                        items(media) { item ->
-                            MediaRow(item, onSend = { onSend(listOf(item.uri)) }, onShare = {
-                                ShareEngine.shareUris(ctx, listOf(item.uri), item.mime, ctx.getString(R.string.action_share))
-                            })
+                    if (cat == "apk") {
+                        items(apps, key = { it.pkg }) { app ->
+                            AppTile(app, false) { actionApp = app }
+                        }
+                        items(apks, key = { it.uri.toString() }) { item ->
+                            MediaTile(item, false) { actionItem = item }
+                        }
+                        if (apps.isEmpty() && apks.isEmpty()) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                Text(stringResource(R.string.myfiles_apk_hint), style = MaterialTheme.typography.bodySmall, color = p.textDim)
+                            }
+                        }
+                    } else if (media.isEmpty() && missing.isEmpty()) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Text(stringResource(R.string.myfiles_no_files), style = MaterialTheme.typography.bodySmall, color = p.textDim)
+                        }
+                    } else {
+                        items(media, key = { it.uri.toString() }) { item ->
+                            MediaTile(item, false) { actionItem = item }
                         }
                     }
                 }
@@ -219,6 +207,59 @@ fun MyFilesScreen(prefs: Prefs, onSend: (List<Uri>) -> Unit) {
                 }
             }
         }
+    }
+
+    val item = actionItem
+    if (item != null) {
+        AlertDialog(
+            onDismissRequest = { actionItem = null },
+            title = { Text(item.name, style = MaterialTheme.typography.titleSmall) },
+            text = { Text(human(item.size), style = MaterialTheme.typography.bodySmall) },
+            confirmButton = {
+                TextButton(onClick = {
+                    onSend(listOf(item.uri))
+                    actionItem = null
+                }) { Text(stringResource(R.string.action_send)) }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        ShareEngine.shareUris(ctx, listOf(item.uri), item.mime, ctx.getString(R.string.action_share))
+                        actionItem = null
+                    }) { Text(stringResource(R.string.action_share)) }
+                    TextButton(onClick = {
+                        try {
+                            val i = Intent(Intent.ACTION_VIEW).setDataAndType(item.uri, item.mime)
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                            ctx.startActivity(i)
+                        } catch (e: Exception) {
+                            // no viewer
+                        }
+                        actionItem = null
+                    }) { Text(stringResource(R.string.action_open)) }
+                }
+            }
+        )
+    }
+
+    val app = actionApp
+    if (app != null) {
+        AlertDialog(
+            onDismissRequest = { actionApp = null },
+            title = { Text(app.label, style = MaterialTheme.typography.titleSmall) },
+            confirmButton = {
+                TextButton(onClick = {
+                    AppsRepo.apkUri(ctx, app.pkg)?.let { uri -> onSend(listOf(uri)) }
+                    actionApp = null
+                }) { Text(stringResource(R.string.action_send)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    ShareEngine.shareText(ctx, AppsRepo.playLink(app.pkg), ctx.getString(R.string.action_share))
+                    actionApp = null
+                }) { Text(stringResource(R.string.apps_share_link)) }
+            }
+        )
     }
 }
 

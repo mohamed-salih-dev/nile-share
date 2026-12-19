@@ -50,7 +50,7 @@ fun AppRoot(
     var welcome by remember { mutableStateOf(!prefs.welcomeDone) }
     var tab by remember { mutableIntStateOf(0) }
     var route by remember { mutableStateOf("") }
-    val showBanner = prefs.showBanner
+    var showBanner by remember { mutableStateOf(prefs.showBanner) }
     val device = remember { DeviceReader.read(ctx) }
     val session = remember { TransferSession(ctx) }
 
@@ -63,6 +63,7 @@ fun AppRoot(
         "decrypt" -> stringResource(R.string.decrypt_title)
         "about" -> stringResource(R.string.tab_about)
         "menu" -> stringResource(R.string.menu_title)
+        "settings" -> stringResource(R.string.tab_settings)
         else -> ""
     }
 
@@ -132,6 +133,17 @@ fun AppRoot(
                             }
                             route == "decrypt" -> DecryptScreen(prefs) { route = "" }
                             route == "about" -> AboutScreen(ctx)
+                            route == "settings" -> SettingsScreen(
+                                prefs = prefs,
+                                themeMode = themeMode,
+                                onThemeChange = onThemeChange,
+                                showBanner = showBanner,
+                                onBannerChange = {
+                                    showBanner = it
+                                    prefs.showBanner = it
+                                },
+                                onOpen = { target -> route = target }
+                            )
                             route == "menu" -> MenuScreen { target ->
                                 if (target == "nearby") session.reset()
                                 route = target
@@ -147,7 +159,8 @@ fun AppRoot(
                                     if (target == "myfiles") tab = 1 else route = target
                                 },
                                 onMenu = { route = "menu" },
-                                onBell = { route = "notif" }
+                                onBell = { route = "notif" },
+                                onSettings = { route = "settings" }
                             )
                             else -> HomeScreen(
                                 prefs = prefs,
@@ -156,7 +169,8 @@ fun AppRoot(
                                     if (target == "myfiles") tab = 1 else route = target
                                 },
                                 onMenu = { route = "menu" },
-                                onBell = { route = "notif" }
+                                onBell = { route = "notif" },
+                                onSettings = { route = "settings" }
                             )
                         }
                     }

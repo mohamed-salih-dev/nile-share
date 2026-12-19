@@ -53,17 +53,17 @@ data class AppPalette(
 )
 
 val DarkPalette = AppPalette(
-    bgTop = Color(0xFF050B2E),
-    bgMid = Color(0xFF0B1F63),
-    bgBottom = Color(0xFF03061A),
-    card = Color(0x26FFFFFF),
-    cardTop = Color(0x3DFFFFFF),
-    cardBorder = Color(0x4DFFFFFF),
-    text = Color(0xFFEAF2FF),
-    textDim = Color(0xFF9DB0D6),
-    accent = Color(0xFF22D3EE),
-    accent2 = Color(0xFF39FF88),
-    navBg = Color(0xE6050B2E)
+    bgTop = Color(0xFF050A20),
+    bgMid = Color(0xFF0A1338),
+    bgBottom = Color(0xFF03050E),
+    card = Color(0x22FFFFFF),
+    cardTop = Color(0x38FFFFFF),
+    cardBorder = Color(0x40FFFFFF),
+    text = Color(0xFFEEF2FF),
+    textDim = Color(0xFF9AA8CC),
+    accent = Color(0xFF7C5CFF),
+    accent2 = Color(0xFF22E6A4),
+    navBg = Color(0xE6050A20)
 )
 
 val LightPalette = AppPalette(
@@ -75,8 +75,8 @@ val LightPalette = AppPalette(
     cardBorder = Color(0x2E0B1F5C),
     text = Color(0xFF0B1633),
     textDim = Color(0xFF4A5A7A),
-    accent = Color(0xFF0E7490),
-    accent2 = Color(0xFF15803D),
+    accent = Color(0xFF6D28D9),
+    accent2 = Color(0xFF0F9D58),
     navBg = Color(0xF2FFFFFF)
 )
 
@@ -216,10 +216,10 @@ internal fun humanSize(bytes: Long): String = when {
 }
 
 internal fun categoryColor(key: String): Color = when (key) {
-    "image" -> Color(0xFF7C3AED)
-    "video" -> Color(0xFF22C55E)
-    "apk" -> Color(0xFFF97316)
-    "docs" -> Color(0xFF2563EB)
-    "audio" -> Color(0xFF14B8A6)
-    else -> Color(0xFF0EA5E9)
+    "image" -> Color(0xFFF472B6)
+    "video" -> Color(0xFFFBBF24)
+    "apk" -> Color(0xFFC084FC)
+    "docs" -> Color(0xFF60A5FA)
+    "audio" -> Color(0xFF34D399)
+    else -> Color(0xFF38BDF8)
 }

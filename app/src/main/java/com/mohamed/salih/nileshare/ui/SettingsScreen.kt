@@ -1,26 +1,30 @@
 package com.mohamed.salih.nileshare.ui
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -28,11 +32,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.RequestConfiguration
+import com.mohamed.salih.nileshare.BuildConfig
 import com.mohamed.salih.nileshare.R
 import com.mohamed.salih.nileshare.core.Prefs
+import com.mohamed.salih.nileshare.core.WifiDirect
 
 private fun applyAdRating(rating: String) {
     try {
@@ -45,13 +53,25 @@ private fun applyAdRating(rating: String) {
 }
 
 @Composable
-private fun SectionTitle(text: String) {
+private fun Section(title: String, content: @Composable () -> Unit) {
+    val p = LocalPalette.current
     Text(
-        text,
+        title,
         style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(top = 16.dp, bottom = 6.dp)
+        fontWeight = FontWeight.Bold,
+        color = p.accent,
+        modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)
     )
+    GlassCard(Modifier.fillMaxWidth()) { content() }
+}
+
+@Composable
+private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val p = LocalPalette.current
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = p.text, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
 }
 
 @Composable
@@ -60,12 +80,16 @@ fun SettingsScreen(
     themeMode: Int,
     onThemeChange: (Int) -> Unit,
     showBanner: Boolean,
-    onBannerChange: (Boolean) -> Unit
+    onBannerChange: (Boolean) -> Unit,
+    onOpen: (String) -> Unit
 ) {
     val ctx = LocalContext.current
+    val p = LocalPalette.current
     var folder by remember { mutableStateOf(prefs.folderUri) }
     var filter by remember { mutableStateOf(prefs.filter) }
     var rating by remember { mutableStateOf(prefs.maxAdRating) }
+    var encrypt by remember { mutableStateOf(prefs.encryptByDefault) }
+    var tick by remember { mutableIntStateOf(0) }
 
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) {
@@ -75,94 +99,141 @@ fun SettingsScreen(
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 )
             } catch (e: Exception) {
-                // permission may already be held
+                // already held
             }
             prefs.folderUri = uri.toString()
             folder = uri.toString()
         }
     }
+    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { tick++ }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
-    ) {
-        SectionTitle(stringResource(R.string.settings_folder))
-        Text(
-            folder?.let { Uri.parse(it).lastPathSegment ?: it } ?: stringResource(R.string.settings_folder_none),
-            style = MaterialTheme.typography.bodyMedium
+    val permGroups: List<Pair<String, Array<String>>> = listOf(
+        stringResource(R.string.tile_receive) to WifiDirect.permissions(),
+        stringResource(R.string.filter_images) to arrayOf(
+            if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
+        ),
+        stringResource(R.string.filter_video) to arrayOf(
+            if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_EXTERNAL_STORAGE
+        ),
+        stringResource(R.string.filter_audio) to arrayOf(
+            if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
         )
-        Text(
-            stringResource(R.string.settings_folder_desc),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        TextButton(onClick = { folderPicker.launch(null) }) {
-            Text(stringResource(R.string.settings_folder_pick))
-        }
-        HorizontalDivider()
+    )
 
-        SectionTitle(stringResource(R.string.settings_types))
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
         Text(
-            stringResource(R.string.settings_types_desc),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            stringResource(R.string.tab_settings),
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.ExtraBold,
+            color = p.text,
+            modifier = Modifier.padding(top = 12.dp)
         )
-        val types = listOf("all", "image", "video", "audio", "docs", "apk")
-        types.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { key ->
-                    FilterChip(
-                        selected = filter == key,
-                        onClick = { filter = key; prefs.filter = key },
-                        label = { Text(typeLabel(key)) }
-                    )
-                }
+
+        Section(stringResource(R.string.encrypt_label)) {
+            SwitchRow(stringResource(R.string.encrypt_label), encrypt) {
+                encrypt = it
+                prefs.encryptByDefault = it
+            }
+            Text(
+                stringResource(R.string.encrypt_key_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = p.textDim
+            )
+            TextButton(onClick = { onOpen("decrypt") }) {
+                Text(stringResource(R.string.decrypt_title) + " ←")
             }
         }
-        HorizontalDivider()
 
-        SectionTitle(stringResource(R.string.settings_theme))
-        listOf(0 to R.string.theme_system, 1 to R.string.theme_light, 2 to R.string.theme_dark).forEach { (mode, label) ->
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                RadioButton(selected = themeMode == mode, onClick = { onThemeChange(mode) })
-                Text(stringResource(label), style = MaterialTheme.typography.bodyMedium)
+        Section(stringResource(R.string.settings_theme)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                NeonChip(stringResource(R.string.theme_system), themeMode == 0, { onThemeChange(0) })
+                NeonChip(stringResource(R.string.theme_light), themeMode == 1, { onThemeChange(1) })
+                NeonChip(stringResource(R.string.theme_dark), themeMode == 2, { onThemeChange(2) })
             }
         }
-        HorizontalDivider()
 
-        SectionTitle(stringResource(R.string.settings_ads))
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(stringResource(R.string.settings_ads_banner), modifier = Modifier.weight(1f))
-            Switch(checked = showBanner, onCheckedChange = { onBannerChange(it) })
-        }
-        Text(
-            stringResource(R.string.settings_ads_rating),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(top = 6.dp)
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("G", "PG", "T", "MA").forEach { r ->
-                FilterChip(
-                    selected = rating == r,
-                    onClick = {
+        Section(stringResource(R.string.settings_ads)) {
+            SwitchRow(stringResource(R.string.settings_ads_banner), showBanner, onBannerChange)
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.settings_ads_rating), style = MaterialTheme.typography.bodySmall, color = p.textDim)
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("G", "PG", "T", "MA").forEach { r ->
+                    NeonChip(r, rating == r, {
                         rating = r
                         prefs.maxAdRating = r
                         applyAdRating(r)
-                    },
-                    label = { Text(r) }
-                )
+                    })
+                }
             }
         }
-        HorizontalDivider()
 
-        TextButton(onClick = { openUrl(ctx, Links.PRIVACY) }, modifier = Modifier.padding(vertical = 12.dp)) {
-            Text(stringResource(R.string.settings_privacy))
+        Section(stringResource(R.string.settings_types)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("all", "image", "video").forEach { key ->
+                    NeonChip(typeLabel(key), filter == key, { filter = key; prefs.filter = key }, categoryColor(key))
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("audio", "docs", "apk").forEach { key ->
+                    NeonChip(typeLabel(key), filter == key, { filter = key; prefs.filter = key }, categoryColor(key))
+                }
+            }
         }
+
+        Section(stringResource(R.string.settings_folder)) {
+            Text(
+                folder?.let { Uri.parse(it).lastPathSegment ?: it } ?: stringResource(R.string.settings_folder_none),
+                style = MaterialTheme.typography.bodyMedium,
+                color = p.text
+            )
+            Text(
+                stringResource(R.string.settings_folder_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = p.textDim
+            )
+            TextButton(onClick = { folderPicker.launch(null) }) {
+                Text(stringResource(R.string.settings_folder_pick))
+            }
+        }
+
+        Section("الصلاحيات") {
+            permGroups.forEach { (label, perms) ->
+                val granted = perms.all {
+                    ContextCompat.checkSelfPermission(ctx, it) == PackageManager.PERMISSION_GRANTED
+                }
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, style = MaterialTheme.typography.bodyMedium, color = p.text, modifier = Modifier.weight(1f))
+                    if (granted) {
+                        Text("مسموح", style = MaterialTheme.typography.bodySmall, color = p.accent2)
+                    } else {
+                        Button(onClick = { permLauncher.launch(perms) }) { Text(stringResource(R.string.myfiles_allow)) }
+                    }
+                }
+            }
+        }
+
+        Section(stringResource(R.string.tab_about)) {
+            Text(
+                "${stringResource(R.string.about_version)}: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                style = MaterialTheme.typography.bodySmall,
+                color = p.textDim
+            )
+            Text(
+                "${stringResource(R.string.about_package)}: ${BuildConfig.APPLICATION_ID}",
+                style = MaterialTheme.typography.bodySmall,
+                color = p.textDim
+            )
+            TextButton(onClick = { openUrl(ctx, Links.PRIVACY) }) {
+                Text(stringResource(R.string.about_privacy))
+            }
+            TextButton(onClick = { openUrl(ctx, Links.SOURCE) }) {
+                Text(stringResource(R.string.about_source))
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
     }
 }
 
@@ -173,5 +244,5 @@ private fun typeLabel(key: String): String = when (key) {
     "audio" -> stringResource(R.string.filter_audio)
     "docs" -> stringResource(R.string.filter_docs)
     "apk" -> stringResource(R.string.filter_apk)
-    else -> stringResource(R.string.filter_all)
+    else -> stringResource(R.string.myfiles_all)
 }

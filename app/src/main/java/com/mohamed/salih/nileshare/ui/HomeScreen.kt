@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -59,7 +60,8 @@ fun HomeScreen(
     device: DeviceInfo,
     onOpen: (String) -> Unit,
     onMenu: () -> Unit,
-    onBell: () -> Unit
+    onBell: () -> Unit,
+    onSettings: () -> Unit
 ) {
     val p = LocalPalette.current
     val last = prefs.history().firstOrNull()
@@ -69,7 +71,7 @@ fun HomeScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        item { Header(onMenu, onBell) }
+        item { Header(onMenu, onBell, onSettings) }
         item { DeviceCard(device) }
         item { SendHero(onOpen) }
         item {
@@ -107,7 +109,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun Header(onMenu: () -> Unit, onBell: () -> Unit) {
+private fun Header(onMenu: () -> Unit, onBell: () -> Unit, onSettings: () -> Unit) {
     val p = LocalPalette.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(
@@ -130,6 +132,18 @@ private fun Header(onMenu: () -> Unit, onBell: () -> Unit) {
                 color = p.text
             )
             Text(stringResource(R.string.tagline), style = MaterialTheme.typography.bodySmall, color = p.textDim)
+        }
+        Spacer(Modifier.width(8.dp))
+        Box(
+            Modifier
+                .size(42.dp)
+                .clip(CircleShape)
+                .background(p.card)
+                .border(1.dp, p.cardBorder, CircleShape)
+                .clickable(onClick = onSettings),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.tab_settings), tint = p.accent)
         }
         Spacer(Modifier.width(8.dp))
         Box(

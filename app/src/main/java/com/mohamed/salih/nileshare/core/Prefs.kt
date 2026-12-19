@@ -30,6 +30,10 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("banner", true)
         set(v) = sp.edit().putBoolean("banner", v).apply()
 
+    var encryptByDefault: Boolean
+        get() = sp.getBoolean("encrypt_default", false)
+        set(v) = sp.edit().putBoolean("encrypt_default", v).apply()
+
     var welcomeDone: Boolean
         get() = sp.getBoolean("welcome", false)
         set(v) = sp.edit().putBoolean("welcome", v).apply()

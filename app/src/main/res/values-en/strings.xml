@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">ZAQVILO</string>
+    <string name="app_name">Zohary Share</string>
     <string name="tab_share">Share</string>
     <string name="tab_history">History</string>
     <string name="tab_settings">Settings</string>
@@ -103,15 +103,15 @@
     <string name="menu_title">Menu</string>
     <string name="menu_history">Recent transfers</string>
     <string name="notif_title">Notifications</string>
-    <string name="notif_welcome">Welcome to ZAQVILO. Every file leaves your device through Android\'s own share sheet — no server in between.</string>
+    <string name="notif_welcome">Welcome to Zohary Share. Every file leaves your device through Android\'s own share sheet — no server in between.</string>
     <string name="notif_enc">Encryption mode is available: AES-256-GCM with a key shown once and sent on another channel.</string>
     <string name="receive_title">Receive files</string>
-    <string name="receive_empty">Nothing received yet. When someone shares a file and picks ZAQVILO it shows up here.</string>
+    <string name="receive_empty">Nothing received yet. When someone shares a file and picks Zohary Share it shows up here.</string>
     <string name="receive_reshare">Share again</string>
     <string name="receive_hint">You can re-share what arrived, or save it from the app that sent it.</string>
-    <string name="invite_text">Try ZAQVILO — share files, photos and apps without extra permissions.</string>
+    <string name="invite_text">Try Zohary Share — share files, photos and apps without extra permissions.</string>
     <string name="link_hint">https://</string>
-    <string name="welcome_title">Welcome to ZAQVILO</string>
+    <string name="welcome_title">Welcome to Zohary Share</string>
     <string name="welcome_1">Share files with any nearby device — no internet, no account.</string>
     <string name="welcome_2">We never take your photos or contacts. You pick each file in Android\'s own picker.</string>
     <string name="welcome_3">No server, no sign-in. Everything happens directly between the two devices.</string>

@@ -4,11 +4,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,15 +13,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,16 +28,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import com.mohamed.salih.nileshare.core.CryptoBox
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.core.content.ContextCompat
-import androidx.core.graphics.drawable.toBitmap
 import com.mohamed.salih.nileshare.R
 import com.mohamed.salih.nileshare.core.AppEntry
 import com.mohamed.salih.nileshare.core.AppsRepo
@@ -59,6 +56,11 @@ fun SendScreen(prefs: Prefs, onContinue: (List<Uri>) -> Unit) {
     var tick by remember { mutableIntStateOf(0) }
     var pickedUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var pickedApps by remember { mutableStateOf<List<String>>(emptyList()) }
+    var encrypt by remember { mutableStateOf(prefs.encryptByDefault) }
+    var keyText by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var showKey by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
 
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { tick++ }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { res ->
@@ -89,121 +91,154 @@ fun SendScreen(prefs: Prefs, onContinue: (List<Uri>) -> Unit) {
     val apks: List<MediaItem> = remember(cat, tick) { if (cat == "apk") MediaLibrary.apkFiles(ctx) else emptyList() }
     val total = pickedUris.size + pickedApps.size
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            cats.take(3).forEach { (key, label) ->
-                NeonChip(stringResource(label), cat == key, { cat = key }, categoryColor(key))
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            cats.drop(3).forEach { (key, label) ->
-                NeonChip(stringResource(label), cat == key, { cat = key }, categoryColor(key))
-            }
-        }
-
-        if (missing.isNotEmpty() && cat != "apk") {
-            GlassCard(Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.myfiles_need_perm), style = MaterialTheme.typography.bodySmall, color = p.textDim)
-                Spacer(Modifier.height(10.dp))
-                Button(onClick = { permLauncher.launch(missing.toTypedArray()) }) {
-                    Text(stringResource(R.string.myfiles_allow))
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-        }
-
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp)) {
-            item {
-                TextButton(onClick = {
-                    picker.launch(
-                        when (cat) {
-                            "image" -> arrayOf("image/*")
-                            "video" -> arrayOf("video/*")
-                            "audio" -> arrayOf("audio/*")
-                            "apk" -> arrayOf("application/vnd.android.package-archive")
-                            else -> arrayOf("*/*")
-                        }
-                    )
-                }) { Text(stringResource(R.string.myfiles_pick_file)) }
-            }
-            if (cat == "apk") {
-                items(apps) { app ->
-                    val checked = pickedApps.contains(app.pkg)
-                    GlassCard(
-                        Modifier.fillMaxWidth().padding(bottom = 10.dp).clickable {
-                            pickedApps = if (checked) pickedApps - app.pkg else pickedApps + app.pkg
-                        }
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            val bmp = remember(app.pkg) { app.icon.toBitmap(72, 72).asImageBitmap() }
-                            Image(bmp, contentDescription = null, modifier = Modifier.size(36.dp))
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(app.label, style = MaterialTheme.typography.bodyMedium, color = p.text, maxLines = 1)
-                                Text("تطبيق متسطّب", style = MaterialTheme.typography.bodySmall, color = p.textDim)
-                            }
-                            SelectDot(checked)
+    Column(Modifier.fillMaxSize()) {
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 74.dp),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Column {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        cats.take(3).forEach { (key, label) ->
+                            NeonChip(stringResource(label), cat == key, { cat = key }, categoryColor(key))
                         }
                     }
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        cats.drop(3).forEach { (key, label) ->
+                            NeonChip(stringResource(label), cat == key, { cat = key }, categoryColor(key))
+                        }
+                    }
+                    if (missing.isNotEmpty() && cat != "apk") {
+                        Spacer(Modifier.height(10.dp))
+                        GlassCard(Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.myfiles_need_perm), style = MaterialTheme.typography.bodySmall, color = p.textDim)
+                            Spacer(Modifier.height(10.dp))
+                            Button(onClick = { permLauncher.launch(missing.toTypedArray()) }) {
+                                Text(stringResource(R.string.myfiles_allow))
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = {
+                            picker.launch(
+                                when (cat) {
+                                    "image" -> arrayOf("image/*")
+                                    "video" -> arrayOf("video/*")
+                                    "audio" -> arrayOf("audio/*")
+                                    "apk" -> arrayOf("application/vnd.android.package-archive")
+                                    else -> arrayOf("*/*")
+                                }
+                            )
+                        }) { Text(stringResource(R.string.myfiles_pick_file)) }
+                    }
                 }
-                items(apks) { item ->
+            }
+
+            if (cat == "apk") {
+                items(apps, key = { it.pkg }) { app ->
+                    val checked = pickedApps.contains(app.pkg)
+                    AppTile(app, checked) {
+                        pickedApps = if (checked) pickedApps - app.pkg else pickedApps + app.pkg
+                    }
+                }
+                items(apks, key = { it.uri.toString() }) { item ->
                     val checked = pickedUris.contains(item.uri)
-                    MediaSelectRow(item, checked) {
+                    MediaTile(item, checked) {
                         pickedUris = if (checked) pickedUris - item.uri else pickedUris + item.uri
                     }
                 }
                 if (apps.isEmpty() && apks.isEmpty()) {
-                    item { Text(stringResource(R.string.myfiles_apk_hint), style = MaterialTheme.typography.bodySmall, color = p.textDim) }
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Text(stringResource(R.string.myfiles_apk_hint), style = MaterialTheme.typography.bodySmall, color = p.textDim)
+                    }
                 }
             } else if (media.isEmpty() && missing.isEmpty()) {
-                item { Text(stringResource(R.string.myfiles_no_files), style = MaterialTheme.typography.bodySmall, color = p.textDim) }
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Text(stringResource(R.string.myfiles_no_files), style = MaterialTheme.typography.bodySmall, color = p.textDim)
+                }
             } else {
-                items(media) { item ->
+                items(media, key = { it.uri.toString() }) { item ->
                     val checked = pickedUris.contains(item.uri)
-                    MediaSelectRow(item, checked) {
+                    MediaTile(item, checked) {
                         pickedUris = if (checked) pickedUris - item.uri else pickedUris + item.uri
                     }
                 }
             }
         }
 
-        Button(
-            onClick = {
-                val uris = pickedUris + pickedApps.mapNotNull { AppsRepo.apkUri(ctx, it) }
-                if (uris.isNotEmpty()) onContinue(uris)
-            },
-            enabled = total > 0,
-            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
-        ) {
-            Text(stringResource(R.string.send_continue) + " ($total)")
-        }
-    }
-}
-
-@Composable
-private fun SelectDot(checked: Boolean) {
-    val p = LocalPalette.current
-    if (checked) {
-        Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = p.accent2, modifier = Modifier.size(24.dp))
-    } else {
-        Box(
-            Modifier
-                .size(22.dp)
-                .background(p.cardBorder, CircleShape)
-        )
-    }
-}
-
-@Composable
-private fun MediaSelectRow(item: MediaItem, checked: Boolean, onToggle: () -> Unit) {
-    val p = LocalPalette.current
-    GlassCard(Modifier.fillMaxWidth().padding(bottom = 10.dp).clickable(onClick = onToggle)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(item.name, style = MaterialTheme.typography.bodyMedium, color = p.text, maxLines = 1, fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal)
-                Text(humanSize(item.size), style = MaterialTheme.typography.bodySmall, color = p.textDim)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            androidx.compose.foundation.layout.Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                Text(
+                    stringResource(R.string.encrypt_label),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = p.textDim,
+                    modifier = Modifier.weight(1f)
+                )
+                Switch(checked = encrypt, onCheckedChange = { encrypt = it })
             }
-            SelectDot(checked)
+            if (encrypt) {
+                androidx.compose.foundation.layout.Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    NeonChip(stringResource(R.string.encrypt_generate), false, {
+                        keyText = CryptoBox.generateKey()
+                    }, p.accent2)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (keyText.isBlank()) stringResource(R.string.encrypt_hint) else keyText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = p.textDim,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
+                }
+            }
+            Button(
+                onClick = {
+                    val uris = pickedUris + pickedApps.mapNotNull { AppsRepo.apkUri(ctx, it) }
+                    if (uris.isEmpty()) return@Button
+                    if (!encrypt) {
+                        onContinue(uris)
+                        return@Button
+                    }
+                    val key = if (keyText.isBlank()) CryptoBox.generateKey() else keyText
+                    busy = true
+                    scope.launch {
+                        val sealed = withContext(Dispatchers.IO) {
+                            val dir = File(ctx.cacheDir, "shared").apply { mkdirs() }
+                            uris.mapNotNull { uri ->
+                                try {
+                                    val name = com.mohamed.salih.nileshare.core.ShareEngine.displayName(ctx, uri)
+                                    val out = File(dir, name + "." + CryptoBox.EXT)
+                                    ctx.contentResolver.openInputStream(uri)?.use { input ->
+                                        CryptoBox.seal(input, out, key)
+                                    }
+                                    FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", out)
+                                } catch (e: Exception) {
+                                    null
+                                }
+                            }
+                        }
+                        busy = false
+                        if (sealed.isNotEmpty()) {
+                            keyText = key
+                            showKey = key
+                            onContinue(sealed)
+                        }
+                    }
+                },
+                enabled = total > 0 && !busy,
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+            ) {
+                Text(stringResource(R.string.send_continue) + " ($total)")
+            }
         }
     }
 }

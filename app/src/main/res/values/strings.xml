@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">ZAQVILO</string>
+    <string name="app_name">Zohary Share</string>
     <string name="tab_share">مشاركة</string>
     <string name="tab_history">السجل</string>
     <string name="tab_settings">الإعدادات</string>
@@ -103,15 +103,15 @@
     <string name="menu_title">القائمة</string>
     <string name="menu_history">آخر العمليات</string>
     <string name="notif_title">التنبيهات</string>
-    <string name="notif_welcome">مرحباً في ZAQVILO. كل ملف بيخرج من جهازك عن طريق مشاركة أندرويد نفسها — مفيش سيرفر بيعدّي عليه.</string>
+    <string name="notif_welcome">مرحباً في Zohary Share. كل ملف بيخرج من جهازك عن طريق مشاركة أندرويد نفسها — مفيش سيرفر بيعدّي عليه.</string>
     <string name="notif_enc">وضع التشفير متاح: AES-256-GCM بمفتاح بيتعرض مرة واحدة وبيتبعت في قناة تانية.</string>
     <string name="receive_title">استقبال الملفات</string>
-    <string name="receive_empty">مفيش حاجة مستلمة. لما حد يشارك ملف ويختار ZAQVILO، هيظهر هنا.</string>
+    <string name="receive_empty">مفيش حاجة مستلمة. لما حد يشارك ملف ويختار Zohary Share، هيظهر هنا.</string>
     <string name="receive_reshare">إعادة مشاركة</string>
     <string name="receive_hint">تقدر تعيد مشاركة اللي وصل، أو تحفظه من التطبيق اللي جابه.</string>
-    <string name="invite_text">جرّب ZAQVILO — مشاركة ملفات وصور وتطبيقات من غير صلاحيات زايدة.</string>
+    <string name="invite_text">جرّب Zohary Share — مشاركة ملفات وصور وتطبيقات من غير صلاحيات زايدة.</string>
     <string name="link_hint">https://</string>
-    <string name="welcome_title">أهلاً بيك في ZAQVILO</string>
+    <string name="welcome_title">أهلاً بيك في Zohary Share</string>
     <string name="welcome_1">شارك ملفاتك مع أي جهاز قريب — من غير إنترنت، ومن غير حساب.</string>
     <string name="welcome_2">إحنا مش بناخد صلاحية صور ولا جهات اتصال. إنت اللي بتختار الملف بنفسك من منتقي أندرويد.</string>
     <string name="welcome_3">مفيش سيرفر ولا تسجيل دخول. كل حاجة بتحصل بين الجهازين على طول.</string>

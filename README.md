@@ -1,4 +1,4 @@
-# ZAQVILO — Share Anything. Anywhere.
+# Zohary Share — Share Anything. Anywhere.
 
 Android file-sharing app: share any file, photos, contacts (vCard), apps (Play link or APK file) and text through the system share sheet. Kotlin, Jetpack Compose, Material 3, minSdk 23, targetSdk 36, compileSdk 36.
 
