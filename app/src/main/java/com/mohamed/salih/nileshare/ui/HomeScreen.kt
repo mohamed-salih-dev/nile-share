@@ -1,0 +1,281 @@
+package com.mohamed.salih.nileshare.ui
+
+import android.text.format.DateUtils
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.mohamed.salih.nileshare.R
+import com.mohamed.salih.nileshare.core.DeviceInfo
+import com.mohamed.salih.nileshare.core.HistoryEntry
+import com.mohamed.salih.nileshare.core.Prefs
+
+private val purple = Color(0xFF7C3AED)
+private val green = Color(0xFF22C55E)
+private val orange = Color(0xFFF97316)
+private val blue = Color(0xFF2563EB)
+private val teal = Color(0xFF14B8A6)
+
+@Composable
+fun HomeScreen(
+    prefs: Prefs,
+    device: DeviceInfo,
+    onOpen: (String) -> Unit,
+    onMenu: () -> Unit,
+    onBell: () -> Unit
+) {
+    val p = LocalPalette.current
+    val last = prefs.history().firstOrNull()
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item { Header(onMenu, onBell) }
+        item { DeviceCard(device) }
+        item { SendHero(onOpen) }
+        item {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(p.card)
+                    .border(1.dp, p.cardBorder, RoundedCornerShape(20.dp))
+                    .clickable { onOpen("myfiles") }
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Brush.linearGradient(listOf(p.accent, p.accent2))),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(painterResource(R.drawable.ic_folder), contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    stringResource(R.string.myfiles_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = p.text,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        item { LastOp(last) }
+        item { Spacer(Modifier.height(8.dp)) }
+    }
+}
+
+@Composable
+private fun Header(onMenu: () -> Unit, onBell: () -> Unit) {
+    val p = LocalPalette.current
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .size(42.dp)
+                .clip(CircleShape)
+                .background(p.card)
+                .border(1.dp, p.cardBorder, CircleShape)
+                .clickable(onClick = onMenu),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.menu_title), tint = p.text)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                stringResource(R.string.app_name),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = p.text
+            )
+            Text(stringResource(R.string.tagline), style = MaterialTheme.typography.bodySmall, color = p.textDim)
+        }
+        Spacer(Modifier.width(8.dp))
+        Box(
+            Modifier
+                .size(42.dp)
+                .clip(CircleShape)
+                .background(p.card)
+                .border(1.dp, p.cardBorder, CircleShape)
+                .clickable(onClick = onBell),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.Notifications, contentDescription = stringResource(R.string.notif_title), tint = p.accent)
+        }
+    }
+}
+
+@Composable
+private fun DeviceCard(device: DeviceInfo) {
+    val p = LocalPalette.current
+    GlassCard(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(device.model, style = MaterialTheme.typography.titleMedium, color = p.text, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(R.drawable.ic_apps), null, tint = p.accent, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(device.android, style = MaterialTheme.typography.bodySmall, color = p.textDim)
+                }
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(R.drawable.ic_wifi), null, tint = p.accent, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        device.carrier ?: stringResource(R.string.no_sim),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = p.textDim
+                    )
+                }
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(R.drawable.ic_battery), null, tint = p.accent2, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        device.battery?.let { "$it%" } ?: "—",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = p.text
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                val label = when (device.netKind) {
+                    "wifi" -> stringResource(R.string.net_wifi)
+                    "data" -> stringResource(R.string.net_data)
+                    "online" -> stringResource(R.string.net_online)
+                    else -> stringResource(R.string.net_offline)
+                }
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(p.accent2.copy(alpha = 0.16f))
+                        .border(1.dp, p.accent2.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(label, style = MaterialTheme.typography.labelSmall, color = p.accent2)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SendHero(onOpen: (String) -> Unit) {
+    val p = LocalPalette.current
+    Box(Modifier.fillMaxWidth().height(230.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val c = Offset(size.width / 2f, size.height / 2f)
+            val r = size.minDimension * 0.30f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(p.accent.copy(alpha = 0.30f), Color.Transparent),
+                    center = c,
+                    radius = r * 2.4f
+                ),
+                radius = r * 2.4f,
+                center = c
+            )
+            drawCircle(p.accent.copy(alpha = 0.35f), radius = r * 1.45f, center = c, style = Stroke(width = 2f))
+            drawCircle(p.accent2.copy(alpha = 0.22f), radius = r * 1.75f, center = c, style = Stroke(width = 1.2f))
+            drawCircle(p.accent.copy(alpha = 0.18f), radius = r * 2.0f, center = c, style = Stroke(width = 1f))
+        }
+        Box(
+            Modifier
+                .size(160.dp)
+                .clip(CircleShape)
+                .background(
+                    Brush.linearGradient(listOf(p.accent.copy(alpha = 0.95f), blue, p.accent2.copy(alpha = 0.85f)))
+                )
+                .border(2.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+                .clickable { onOpen("files") },
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Filled.Send, contentDescription = null, tint = Color.White, modifier = Modifier.size(38.dp))
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    stringResource(R.string.send_files),
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 20.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LastOp(last: HistoryEntry?) {
+    val p = LocalPalette.current
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.last_ops), style = MaterialTheme.typography.titleSmall, color = p.text, modifier = Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(8.dp))
+        GlassCard(Modifier.fillMaxWidth()) {
+            if (last == null) {
+                Text(stringResource(R.string.last_none), style = MaterialTheme.typography.bodySmall, color = p.textDim)
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = p.accent2, modifier = Modifier.size(26.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.last_sent, last.title),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = p.text
+                        )
+                        Text(
+                            DateUtils.getRelativeTimeSpanString(last.time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = p.textDim
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,144 @@
+package com.mohamed.salih.nileshare.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+data class AppPalette(
+    val bgTop: Color,
+    val bgMid: Color,
+    val bgBottom: Color,
+    val card: Color,
+    val cardBorder: Color,
+    val text: Color,
+    val textDim: Color,
+    val accent: Color,
+    val accent2: Color,
+    val navBg: Color
+)
+
+val DarkPalette = AppPalette(
+    bgTop = Color(0xFF050B2E),
+    bgMid = Color(0xFF0B1F63),
+    bgBottom = Color(0xFF03061A),
+    card = Color(0x14FFFFFF),
+    cardBorder = Color(0x2BFFFFFF),
+    text = Color(0xFFEAF2FF),
+    textDim = Color(0xFF9DB0D6),
+    accent = Color(0xFF22D3EE),
+    accent2 = Color(0xFF39FF88),
+    navBg = Color(0xE6050B2E)
+)
+
+val LightPalette = AppPalette(
+    bgTop = Color(0xFFEAF1FF),
+    bgMid = Color(0xFFD9E6FF),
+    bgBottom = Color(0xFFF7FAFF),
+    card = Color(0xFFFFFFFF),
+    cardBorder = Color(0x1F0B1F5C),
+    text = Color(0xFF0B1633),
+    textDim = Color(0xFF4A5A7A),
+    accent = Color(0xFF0E7490),
+    accent2 = Color(0xFF15803D),
+    navBg = Color(0xF2FFFFFF)
+)
+
+val LocalPalette = staticCompositionLocalOf { DarkPalette }
+
+@Composable
+fun Backdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    val p = LocalPalette.current
+    Box(
+        modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(p.bgTop, p.bgMid, p.bgBottom)))
+    ) {
+        Box(
+            Modifier
+                .size(340.dp)
+                .offset(x = (-90).dp, y = 30.dp)
+                .background(
+                    Brush.radialGradient(listOf(p.accent.copy(alpha = 0.20f), Color.Transparent)),
+                    CircleShape
+                )
+        )
+        Box(
+            Modifier
+                .size(280.dp)
+                .align(Alignment.BottomEnd)
+                .offset(x = 70.dp, y = (-60).dp)
+                .background(
+                    Brush.radialGradient(listOf(p.accent2.copy(alpha = 0.16f), Color.Transparent)),
+                    CircleShape
+                )
+        )
+        content()
+    }
+}
+
+@Composable
+fun GlassCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val p = LocalPalette.current
+    Column(
+        modifier
+            .clip(RoundedCornerShape(24.dp))
+            .background(p.card)
+            .border(1.dp, p.cardBorder, RoundedCornerShape(24.dp))
+            .padding(16.dp),
+        content = content
+    )
+}
+
+@Composable
+fun NeonTile(color: Color, icon: Painter, label: String, onClick: () -> Unit) {
+    Column(
+        Modifier.width(82.dp).clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier
+                .size(62.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(Brush.linearGradient(listOf(color, color.copy(alpha = 0.55f))))
+                .border(1.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(20.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = LocalPalette.current.text,
+            textAlign = TextAlign.Center,
+            lineHeight = 14.sp
+        )
+    }
+}

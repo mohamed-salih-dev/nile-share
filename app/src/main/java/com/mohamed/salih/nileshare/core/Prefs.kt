@@ -30,6 +30,10 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("banner", true)
         set(v) = sp.edit().putBoolean("banner", v).apply()
 
+    var welcomeDone: Boolean
+        get() = sp.getBoolean("welcome", false)
+        set(v) = sp.edit().putBoolean("welcome", v).apply()
+
     var maxAdRating: String
         get() = sp.getString("ad_rating", "G") ?: "G"
         set(v) = sp.edit().putString("ad_rating", v).apply()

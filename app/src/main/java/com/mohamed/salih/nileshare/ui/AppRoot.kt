@@ -8,120 +8,145 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.mohamed.salih.nileshare.R
+import com.mohamed.salih.nileshare.core.DeviceReader
 import com.mohamed.salih.nileshare.core.Prefs
 
 @Composable
-fun AppRoot(prefs: Prefs, themeMode: Int, onThemeChange: (Int) -> Unit) {
+fun AppRoot(
+    prefs: Prefs,
+    themeMode: Int,
+    onThemeChange: (Int) -> Unit,
+    incoming: List<IncomingItem>,
+    onConsumeIncoming: () -> Unit
+) {
     val ctx = LocalContext.current
+    val palette = if (themeMode == 1) LightPalette else DarkPalette
+    var welcome by remember { mutableStateOf(!prefs.welcomeDone) }
     var tab by remember { mutableIntStateOf(0) }
     var route by remember { mutableStateOf("") }
-    var showBanner by remember { mutableStateOf(prefs.showBanner) }
+    val showBanner = prefs.showBanner
+    val device = remember { DeviceReader.read(ctx) }
 
     val title = when (route) {
-        "files" -> stringResource(R.string.card_files)
-        "photos" -> stringResource(R.string.card_photos)
-        "contacts" -> stringResource(R.string.card_contacts)
-        "apps" -> stringResource(R.string.card_apps)
-        "text" -> stringResource(R.string.card_text)
+        "send" -> stringResource(R.string.send_title)
+        "notif" -> stringResource(R.string.notif_title)
+        "receive" -> stringResource(R.string.receive_title)
         "decrypt" -> stringResource(R.string.decrypt_title)
-        else -> when (tab) {
-            0 -> stringResource(R.string.tab_share)
-            1 -> stringResource(R.string.tab_history)
-            2 -> stringResource(R.string.tab_settings)
-            else -> stringResource(R.string.tab_about)
-        }
+        "about" -> stringResource(R.string.tab_about)
+        "menu" -> stringResource(R.string.menu_title)
+        else -> ""
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(title) },
-                navigationIcon = {
-                    if (route.isNotEmpty()) {
-                        IconButton(onClick = { route = "" }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+    LaunchedEffect(incoming) {
+        if (incoming.isNotEmpty()) route = "receive"
+    }
+
+    CompositionLocalProvider(LocalPalette provides palette) {
+        Backdrop {
+            if (welcome) {
+                WelcomeScreen {
+                    prefs.welcomeDone = true
+                    welcome = false
+                }
+            } else {
+                Scaffold(
+                    containerColor = Color.Transparent,
+                    topBar = {
+                        if (route.isNotEmpty()) {
+                            TopAppBar(
+                                title = { Text(title, color = palette.text) },
+                                navigationIcon = {
+                                    IconButton(onClick = { route = "" }) {
+                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = palette.text)
+                                    }
+                                },
+                                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+                            )
+                        }
+                    },
+                    bottomBar = {
+                        if (route.isEmpty()) {
+                            Column {
+                                if (showBanner) AdBanner()
+                                NavigationBar(containerColor = palette.navBg) {
+                                    NavigationBarItem(
+                                        selected = tab == 0,
+                                        onClick = { tab = 0 },
+                                        icon = { Icon(Icons.Filled.Home, contentDescription = null) },
+                                        label = { Text(stringResource(R.string.nav_home)) },
+                                        colors = navColors(palette)
+                                    )
+                                    NavigationBarItem(
+                                        selected = tab == 1,
+                                        onClick = { tab = 1 },
+                                        icon = { Icon(painterResource(R.drawable.ic_folder), contentDescription = null) },
+                                        label = { Text(stringResource(R.string.nav_files)) },
+                                        colors = navColors(palette)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                ) { pad ->
+                    Box(Modifier.fillMaxSize().padding(pad)) {
+                        when {
+                            route == "send" -> SendScreen(prefs) { route = "" }
+                            route == "notif" -> NotificationsScreen()
+                            route == "receive" -> ReceiveScreen(prefs, incoming) {
+                                onConsumeIncoming()
+                                route = ""
+                            }
+                            route == "decrypt" -> DecryptScreen(prefs) { route = "" }
+                            route == "about" -> AboutScreen(ctx)
+                            route == "menu" -> MenuScreen { route = it }
+                            tab == 0 -> HomeScreen(
+                                prefs = prefs,
+                                device = device,
+                                onOpen = { target ->
+                                    if (target == "myfiles") tab = 1 else route = target
+                                },
+                                onMenu = { route = "menu" },
+                                onBell = { route = "notif" }
+                            )
+                            else -> MyFilesScreen(prefs)
                         }
                     }
                 }
-            )
-        },
-        bottomBar = {
-            Column {
-                if (showBanner) AdBanner()
-                NavigationBar {
-                    NavigationBarItem(
-                        selected = tab == 0 && route.isEmpty(),
-                        onClick = { tab = 0; route = "" },
-                        icon = { Icon(Icons.Filled.Share, contentDescription = null) },
-                        label = { Text(stringResource(R.string.tab_share)) }
-                    )
-                    NavigationBarItem(
-                        selected = tab == 1 && route.isEmpty(),
-                        onClick = { tab = 1; route = "" },
-                        icon = { Icon(Icons.Filled.DateRange, contentDescription = null) },
-                        label = { Text(stringResource(R.string.tab_history)) }
-                    )
-                    NavigationBarItem(
-                        selected = tab == 2 && route.isEmpty(),
-                        onClick = { tab = 2; route = "" },
-                        icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
-                        label = { Text(stringResource(R.string.tab_settings)) }
-                    )
-                    NavigationBarItem(
-                        selected = tab == 3 && route.isEmpty(),
-                        onClick = { tab = 3; route = "" },
-                        icon = { Icon(Icons.Filled.Info, contentDescription = null) },
-                        label = { Text(stringResource(R.string.tab_about)) }
-                    )
-                }
-            }
-        }
-    ) { pad ->
-        Box(Modifier.fillMaxSize().padding(pad)) {
-            val done: () -> Unit = { route = "" }
-            when {
-                route == "files" -> FilesScreen(prefs, done)
-                route == "photos" -> PhotosScreen(prefs, done)
-                route == "contacts" -> ContactsScreen(prefs, done)
-                route == "apps" -> AppsScreen(prefs, done)
-                route == "text" -> TextScreen(prefs, done)
-                route == "decrypt" -> DecryptScreen(prefs, done)
-                tab == 0 -> ShareHome(onOpen = { route = it })
-                tab == 1 -> HistoryScreen(prefs)
-                tab == 2 -> SettingsScreen(
-                    prefs = prefs,
-                    themeMode = themeMode,
-                    onThemeChange = onThemeChange,
-                    showBanner = showBanner,
-                    onBannerChange = {
-                        showBanner = it
-                        prefs.showBanner = it
-                    }
-                )
-                else -> AboutScreen(ctx)
             }
         }
     }
 }
+
+@Composable
+private fun navColors(palette: AppPalette) = NavigationBarItemDefaults.colors(
+    selectedIconColor = palette.accent,
+    selectedTextColor = palette.accent,
+    unselectedIconColor = palette.textDim,
+    unselectedTextColor = palette.textDim,
+    indicatorColor = palette.accent.copy(alpha = 0.14f)
+)
