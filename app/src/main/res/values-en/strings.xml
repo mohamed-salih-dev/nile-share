@@ -142,4 +142,15 @@
     <string name="myfiles_apk_hint">No APK files visible in storage. You can pick one yourself.</string>
     <string name="myfiles_pick_file">Pick a file</string>
     <string name="action_send">Send</string>
+    <string name="about_us">About us</string>
+    <string name="about_app_section">About the app</string>
+    <string name="about_dev_section">About the developer</string>
+    <string name="link_facebook">Facebook</string>
+    <string name="link_telegram">Telegram</string>
+    <string name="link_portfolio">Portfolio</string>
+    <string name="about_updated">Last updated</string>
+    <string name="about_offline">Works offline — this content refreshes when there is a connection.</string>
+    <string name="about_default_text">Zohary Share shares files between nearby devices with no internet. Pick your files, connect to a nearby device, send — photos, video, audio, documents, apps. No account, no server, no unnecessary permissions.</string>
+    <string name="about_default_dev">Built by Mohamed Salih, web and app developer.</string>
+    <string name="launch_failed">Cannot open that system screen on this device. Try again.</string>
 </resources>

@@ -60,6 +60,7 @@ fun SendScreen(prefs: Prefs, onContinue: (List<Uri>) -> Unit) {
     var keyText by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var showKey by remember { mutableStateOf<String?>(null) }
+    var launchError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { tick++ }
@@ -116,14 +117,22 @@ fun SendScreen(prefs: Prefs, onContinue: (List<Uri>) -> Unit) {
                         GlassCard(Modifier.fillMaxWidth()) {
                             Text(stringResource(R.string.myfiles_need_perm), style = MaterialTheme.typography.bodySmall, color = p.textDim)
                             Spacer(Modifier.height(10.dp))
-                            Button(onClick = { permLauncher.launch(missing.toTypedArray()) }) {
+                            Button(onClick = {
+                                launchError = null
+                                safeLaunch({ launchError = it }) { permLauncher.launch(missing.toTypedArray()) }
+                            }) {
                                 Text(stringResource(R.string.myfiles_allow))
                             }
                         }
                     }
+                    val le = launchError
+                    if (le != null) {
+                        Text(stringResource(R.string.launch_failed), style = MaterialTheme.typography.bodySmall, color = p.accent2)
+                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = {
-                            picker.launch(
+                            launchError = null
+                            safeLaunch({ launchError = it }) { picker.launch(
                                 when (cat) {
                                     "image" -> arrayOf("image/*")
                                     "video" -> arrayOf("video/*")
@@ -131,7 +140,7 @@ fun SendScreen(prefs: Prefs, onContinue: (List<Uri>) -> Unit) {
                                     "apk" -> arrayOf("application/vnd.android.package-archive")
                                     else -> arrayOf("*/*")
                                 }
-                            )
+                            ) }
                         }) { Text(stringResource(R.string.myfiles_pick_file)) }
                     }
                 }

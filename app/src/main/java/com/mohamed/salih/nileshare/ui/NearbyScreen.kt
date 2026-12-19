@@ -60,7 +60,9 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
                             color = p.textDim
                         )
                         Spacer(Modifier.height(10.dp))
-                        Button(onClick = { permLauncher.launch(missing.toTypedArray()) }) {
+                        Button(onClick = {
+                            safeLaunch({ }) { permLauncher.launch(missing.toTypedArray()) }
+                        }) {
                             Text("اسمح بالصلاحية")
                         }
                     }

@@ -142,4 +142,15 @@
     <string name="myfiles_apk_hint">مفيش ملفات APK ظاهرة في التخزين. تقدر تختار ملف APK بنفسك.</string>
     <string name="myfiles_pick_file">اختار ملف</string>
     <string name="action_send">إرسال</string>
+    <string name="about_us">من نحن</string>
+    <string name="about_app_section">عن التطبيق</string>
+    <string name="about_dev_section">عن المطور</string>
+    <string name="link_facebook">فيسبوك</string>
+    <string name="link_telegram">تليجرام</string>
+    <string name="link_portfolio">الموقع الشخصي</string>
+    <string name="about_updated">آخر تحديث</string>
+    <string name="about_offline">بتشتغل من غير إنترنت — المحتوى ده بيتحدّث لما يكون فيه اتصال.</string>
+    <string name="about_default_text">Zohary Share تطبيق لمشاركة الملفات بين الأجهزة القريبة من غير إنترنت. بتختار ملفاتك، بتتصل بجهاز قريب، وبتبعت — صور، فيديو، صوت، مستندات، وتطبيقات. مفيش حساب، مفيش سيرفر، ومفيش صلاحيات مش لازمة.</string>
+    <string name="about_default_dev">التطبيق من تطوير محمد صالح — مبرمج مواقع وتطبيقات.</string>
+    <string name="launch_failed">مش قادر أفتح الشاشة دي على الجهاز. جرّب تاني.</string>
 </resources>

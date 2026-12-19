@@ -47,7 +47,7 @@ fun MenuScreen(onOpen: (String) -> Unit) {
         GlassCard(Modifier.fillMaxWidth().padding(top = 8.dp)) {
             MenuRow(Icons.Filled.Lock, stringResource(R.string.decrypt_title)) { onOpen("decrypt") }
             MenuRow(Icons.Filled.Info, stringResource(R.string.tile_receive)) { onOpen("nearby") }
-            MenuRow(Icons.Filled.Info, stringResource(R.string.tab_about)) { onOpen("about") }
+            MenuRow(Icons.Filled.Info, stringResource(R.string.about_us)) { onOpen("about") }
         }
         Spacer(Modifier.height(16.dp))
         Text(

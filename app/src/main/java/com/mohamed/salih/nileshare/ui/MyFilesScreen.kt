@@ -76,6 +76,7 @@ fun MyFilesScreen(prefs: Prefs, onSend: (List<Uri>) -> Unit) {
     var files by remember { mutableStateOf(store.list("in")) }
     var actionItem by remember { mutableStateOf<MediaItem?>(null) }
     var actionApp by remember { mutableStateOf<AppEntry?>(null) }
+    var launchError by remember { mutableStateOf<String?>(null) }
 
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { tick++ }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { res ->
@@ -141,7 +142,10 @@ fun MyFilesScreen(prefs: Prefs, onSend: (List<Uri>) -> Unit) {
                     GlassCard(Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.myfiles_need_perm), style = MaterialTheme.typography.bodySmall, color = p.textDim)
                         Spacer(Modifier.height(10.dp))
-                        Button(onClick = { permLauncher.launch(missing.toTypedArray()) }) {
+                        Button(onClick = {
+                            launchError = null
+                            safeLaunch({ launchError = it }) { permLauncher.launch(missing.toTypedArray()) }
+                        }) {
                             Text(stringResource(R.string.myfiles_allow))
                         }
                     }
@@ -155,7 +159,10 @@ fun MyFilesScreen(prefs: Prefs, onSend: (List<Uri>) -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        TextButton(onClick = { filePicker.launch(arrayOf("*/*")) }) {
+                        TextButton(onClick = {
+                            launchError = null
+                            safeLaunch({ launchError = it }) { filePicker.launch(arrayOf("*/*")) }
+                        }) {
                             Text(stringResource(R.string.myfiles_pick_file))
                         }
                     }

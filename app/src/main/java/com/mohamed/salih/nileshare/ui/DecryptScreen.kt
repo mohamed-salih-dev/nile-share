@@ -53,7 +53,7 @@ fun DecryptScreen(prefs: Prefs, onDone: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Button(onClick = { picker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = { safeLaunch({ }) { picker.launch(arrayOf("*/*")) } }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.decrypt_pick))
         }
         Spacer(Modifier.height(8.dp))

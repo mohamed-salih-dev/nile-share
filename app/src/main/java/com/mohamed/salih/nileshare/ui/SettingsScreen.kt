@@ -81,7 +81,10 @@ fun SettingsScreen(
     onThemeChange: (Int) -> Unit,
     showBanner: Boolean,
     onBannerChange: (Boolean) -> Unit,
-    onOpen: (String) -> Unit
+    onOpen: (String) -> Unit,
+    onPickFolder: () -> Unit,
+    folderError: String?,
+    onClearFolderError: () -> Unit
 ) {
     val ctx = LocalContext.current
     val p = LocalPalette.current
@@ -90,21 +93,8 @@ fun SettingsScreen(
     var rating by remember { mutableStateOf(prefs.maxAdRating) }
     var encrypt by remember { mutableStateOf(prefs.encryptByDefault) }
     var tick by remember { mutableIntStateOf(0) }
+    var launchError by remember { mutableStateOf<String?>(null) }
 
-    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
-        if (uri != null) {
-            try {
-                ctx.contentResolver.takePersistableUriPermission(
-                    uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                )
-            } catch (e: Exception) {
-                // already held
-            }
-            prefs.folderUri = uri.toString()
-            folder = uri.toString()
-        }
-    }
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { tick++ }
 
     val permGroups: List<Pair<String, Array<String>>> = listOf(
@@ -193,8 +183,20 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = p.textDim
             )
-            TextButton(onClick = { folderPicker.launch(null) }) {
+            TextButton(onClick = {
+                launchError = null
+                onClearFolderError()
+                onPickFolder()
+            }) {
                 Text(stringResource(R.string.settings_folder_pick))
+            }
+            val err = folderError ?: launchError
+            if (err != null) {
+                Text(
+                    stringResource(R.string.launch_failed) + " (" + err + ")",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = p.accent2
+                )
             }
         }
 
@@ -208,7 +210,10 @@ fun SettingsScreen(
                     if (granted) {
                         Text("مسموح", style = MaterialTheme.typography.bodySmall, color = p.accent2)
                     } else {
-                        Button(onClick = { permLauncher.launch(perms) }) { Text(stringResource(R.string.myfiles_allow)) }
+                        Button(onClick = {
+                            launchError = null
+                            safeLaunch({ launchError = it }) { permLauncher.launch(perms) }
+                        }) { Text(stringResource(R.string.myfiles_allow)) }
                     }
                 }
             }
@@ -230,6 +235,9 @@ fun SettingsScreen(
             }
             TextButton(onClick = { openUrl(ctx, Links.SOURCE) }) {
                 Text(stringResource(R.string.about_source))
+            }
+            TextButton(onClick = { onOpen("about") }) {
+                Text(stringResource(R.string.about_us) + " ←", color = p.accent)
             }
         }
 

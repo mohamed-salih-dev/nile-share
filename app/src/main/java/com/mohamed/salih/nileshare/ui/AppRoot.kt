@@ -27,12 +27,14 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.mohamed.salih.nileshare.R
+import com.mohamed.salih.nileshare.core.AboutConfig
 import com.mohamed.salih.nileshare.core.DeviceReader
 import com.mohamed.salih.nileshare.core.Prefs
 import com.mohamed.salih.nileshare.core.TransferSession
@@ -43,7 +45,10 @@ fun AppRoot(
     themeMode: Int,
     onThemeChange: (Int) -> Unit,
     incoming: List<IncomingItem>,
-    onConsumeIncoming: () -> Unit
+    onConsumeIncoming: () -> Unit,
+    onPickFolder: () -> Unit,
+    folderError: String?,
+    onClearFolderError: () -> Unit
 ) {
     val ctx = LocalContext.current
     val palette = if (themeMode == 1) LightPalette else DarkPalette
@@ -53,6 +58,11 @@ fun AppRoot(
     var showBanner by remember { mutableStateOf(prefs.showBanner) }
     val device = remember { DeviceReader.read(ctx) }
     val session = remember { TransferSession(ctx) }
+    var about by remember { mutableStateOf(AboutConfig.cached(ctx)) }
+    LaunchedEffect(Unit) {
+        withContext(kotlinx.coroutines.Dispatchers.IO) { AboutConfig.refresh(ctx) }
+        about = AboutConfig.cached(ctx)
+    }
 
     val title = when (route) {
         "send" -> stringResource(R.string.send_title)
@@ -132,7 +142,7 @@ fun AppRoot(
                                 route = ""
                             }
                             route == "decrypt" -> DecryptScreen(prefs) { route = "" }
-                            route == "about" -> AboutScreen(ctx)
+                            route == "about" -> AboutScreen(ctx, about)
                             route == "settings" -> SettingsScreen(
                                 prefs = prefs,
                                 themeMode = themeMode,
@@ -142,7 +152,10 @@ fun AppRoot(
                                     showBanner = it
                                     prefs.showBanner = it
                                 },
-                                onOpen = { target -> route = target }
+                                onOpen = { target -> route = target },
+                                onPickFolder = onPickFolder,
+                                folderError = folderError,
+                                onClearFolderError = onClearFolderError
                             )
                             route == "menu" -> MenuScreen { target ->
                                 if (target == "nearby") session.reset()

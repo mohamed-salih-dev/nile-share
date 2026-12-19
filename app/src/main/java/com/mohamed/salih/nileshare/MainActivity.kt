@@ -6,6 +6,8 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
@@ -23,6 +25,8 @@ import com.mohamed.salih.nileshare.ui.NileShareTheme
 class MainActivity : ComponentActivity() {
 
     private val incoming = mutableStateOf<List<IncomingItem>>(emptyList())
+    private val folderError = mutableStateOf<String?>(null)
+    private lateinit var folderLauncher: ActivityResultLauncher<Intent>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -30,6 +34,20 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
         )
+        folderLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val uri = result.data?.data
+            if (uri != null) {
+                try {
+                    contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    )
+                } catch (e: Exception) {
+                    // the provider may grant read only; the URI still works for this session
+                }
+                Prefs(this).folderUri = uri.toString()
+            }
+        }
         handleIntent(intent)
         setContent {
             val ctx = LocalContext.current
@@ -44,9 +62,26 @@ class MainActivity : ComponentActivity() {
                         prefs.themeMode = it
                     },
                     incoming = incoming.value,
-                    onConsumeIncoming = { incoming.value = emptyList() }
+                    onConsumeIncoming = { incoming.value = emptyList() },
+                    onPickFolder = { pickFolder() },
+                    folderError = folderError.value,
+                    onClearFolderError = { folderError.value = null }
                 )
             }
+        }
+    }
+
+    private fun pickFolder() {
+        folderError.value = null
+        try {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            }
+            folderLauncher.launch(intent)
+        } catch (e: Exception) {
+            folderError.value = e.javaClass.simpleName + ": " + (e.message ?: "")
         }
     }
 
