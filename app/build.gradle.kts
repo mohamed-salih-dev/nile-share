@@ -85,4 +85,5 @@ dependencies {
     implementation("androidx.compose.material:material-icons-core:1.7.8")
     implementation("com.google.android.gms:play-services-ads:24.9.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
+    testImplementation("junit:junit:4.13.2")
 }
