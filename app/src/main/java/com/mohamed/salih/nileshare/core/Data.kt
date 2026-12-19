@@ -26,6 +26,23 @@ object AppsRepo {
     }
 
     fun playLink(pkg: String): String = "https://play.google.com/store/apps/details?id=$pkg"
+
+    /** Copies the installed APK into app cache and returns a shareable URI, or null when Android blocks reading it. */
+    fun apkUri(ctx: Context, pkg: String): Uri? {
+        return try {
+            val info = ctx.packageManager.getApplicationInfo(pkg, 0)
+            val src = java.io.File(info.sourceDir)
+            if (!src.exists() || !src.canRead()) return null
+            val dir = java.io.File(ctx.cacheDir, "shared").apply { mkdirs() }
+            val name = (try { info.loadLabel(ctx.packageManager).toString() } catch (e: Exception) { pkg })
+                .replace(Regex("[^A-Za-z0-9._-]"), "_").take(48)
+            val dest = java.io.File(dir, "$name.apk")
+            src.inputStream().use { input -> dest.outputStream().use { out -> input.copyTo(out) } }
+            androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", dest)
+        } catch (e: Exception) {
+            null
+        }
+    }
 }
 
 object ContactsHelper {

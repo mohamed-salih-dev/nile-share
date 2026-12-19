@@ -207,3 +207,19 @@ fun SearchBar(value: String, onValueChange: (String) -> Unit, placeholder: Strin
         )
     }
 }
+
+internal fun humanSize(bytes: Long): String = when {
+    bytes >= 1_073_741_824 -> String.format("%.2f GB", bytes / 1_073_741_824.0)
+    bytes >= 1_048_576 -> String.format("%.1f MB", bytes / 1_048_576.0)
+    bytes >= 1024 -> String.format("%.0f KB", bytes / 1024.0)
+    else -> "$bytes B"
+}
+
+internal fun categoryColor(key: String): Color = when (key) {
+    "image" -> Color(0xFF7C3AED)
+    "video" -> Color(0xFF22C55E)
+    "apk" -> Color(0xFFF97316)
+    "docs" -> Color(0xFF2563EB)
+    "audio" -> Color(0xFF14B8A6)
+    else -> Color(0xFF0EA5E9)
+}
