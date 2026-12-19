@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -32,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -154,10 +157,16 @@ fun NeonTile(color: Color, icon: Painter, label: String, onClick: () -> Unit) {
 }
 
 @Composable
-fun NeonChip(label: String, selected: Boolean, onClick: () -> Unit, color: Color = LocalPalette.current.accent) {
+fun NeonChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    color: Color = LocalPalette.current.accent,
+    modifier: Modifier = Modifier
+) {
     val p = LocalPalette.current
     Box(
-        Modifier
+        modifier
             .clip(RoundedCornerShape(14.dp))
             .background(
                 if (selected) Brush.linearGradient(listOf(color, color.copy(alpha = 0.55f)))
@@ -165,13 +174,16 @@ fun NeonChip(label: String, selected: Boolean, onClick: () -> Unit, color: Color
             )
             .border(1.dp, if (selected) Color.White.copy(alpha = 0.40f) else p.cardBorder, RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
     ) {
         Text(
             label,
             style = MaterialTheme.typography.labelLarge,
             color = if (selected) Color.White else p.textDim,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            textAlign = TextAlign.Center,
+            maxLines = 2
         )
     }
 }
@@ -222,4 +234,72 @@ internal fun categoryColor(key: String): Color = when (key) {
     "docs" -> Color(0xFF60A5FA)
     "audio" -> Color(0xFF34D399)
     else -> Color(0xFF38BDF8)
+}
+
+internal fun catIcon(key: String): Int = when (key) {
+    "image" -> com.mohamed.salih.nileshare.R.drawable.ic_photo
+    "video" -> com.mohamed.salih.nileshare.R.drawable.ic_video
+    "audio" -> com.mohamed.salih.nileshare.R.drawable.ic_audio
+    "docs" -> com.mohamed.salih.nileshare.R.drawable.ic_doc
+    "apk" -> com.mohamed.salih.nileshare.R.drawable.ic_apps
+    else -> com.mohamed.salih.nileshare.R.drawable.ic_folder
+}
+
+@Composable
+fun CircleCategory(
+    label: String,
+    iconRes: Int,
+    color: Color,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val p = LocalPalette.current
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.width(66.dp).clickable(onClick = onClick)
+    ) {
+        Box(
+            Modifier
+                .size(66.dp)
+                .clip(CircleShape)
+                .background(
+                    if (selected) Brush.radialGradient(listOf(color.copy(alpha = 0.50f), color.copy(alpha = 0.10f)))
+                    else Brush.radialGradient(listOf(p.cardTop, p.card))
+                )
+                .border(
+                    if (selected) 2.dp else 1.dp,
+                    if (selected) Color.White.copy(alpha = 0.85f) else p.cardBorder,
+                    CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                Modifier
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (selected) Brush.linearGradient(listOf(color, color.copy(alpha = 0.65f)))
+                        else Brush.linearGradient(listOf(color.copy(alpha = 0.26f), color.copy(alpha = 0.10f)))
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painterResource(iconRes),
+                    contentDescription = label,
+                    tint = if (selected) Color.White else color,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        }
+        Spacer(Modifier.height(7.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) p.text else p.textDim,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            lineHeight = 13.sp,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
 }

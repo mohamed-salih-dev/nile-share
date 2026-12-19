@@ -74,12 +74,22 @@ fun AboutScreen(ctx: Context, content: AboutContent) {
             Spacer(Modifier.height(8.dp))
             Text(content.aboutDev, style = MaterialTheme.typography.bodyMedium, color = p.textDim)
             Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                NeonChip(stringResource(R.string.link_facebook), false, { openUrl(ctx, content.facebook) }, categoryColor("docs"))
-                NeonChip(stringResource(R.string.link_telegram), false, { openUrl(ctx, content.telegram) }, categoryColor("audio"))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                NeonChip(stringResource(R.string.link_portfolio), false, { openUrl(ctx, content.portfolio) }, categoryColor("apk"))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                NeonChip(
+                    stringResource(R.string.link_facebook), false,
+                    { openUrl(ctx, content.facebook) }, categoryColor("docs"), Modifier.weight(1f)
+                )
+                NeonChip(
+                    stringResource(R.string.link_telegram), false,
+                    { openUrl(ctx, content.telegram) }, categoryColor("audio"), Modifier.weight(1f)
+                )
+                NeonChip(
+                    stringResource(R.string.link_portfolio), false,
+                    { openUrl(ctx, content.portfolio) }, categoryColor("apk"), Modifier.weight(1f)
+                )
             }
         }
 

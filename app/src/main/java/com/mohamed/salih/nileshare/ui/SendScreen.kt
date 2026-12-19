@@ -4,6 +4,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,6 +16,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.AlertDialog
@@ -102,16 +105,35 @@ fun SendScreen(prefs: Prefs, onContinue: (List<Uri>) -> Unit) {
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        cats.take(3).forEach { (key, label) ->
-                            NeonChip(stringResource(label), cat == key, { cat = key }, categoryColor(key))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(
+                            stringResource(R.string.send_pick_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = p.textDim,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (total > 0) {
+                            NeonChip("$total", true, { }, p.accent2)
                         }
                     }
-                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        cats.drop(3).forEach { (key, label) ->
-                            NeonChip(stringResource(label), cat == key, { cat = key }, categoryColor(key))
+                    Spacer(Modifier.height(12.dp))
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(vertical = 2.dp)
+                    ) {
+                        items(cats) { pair ->
+                            val key = pair.first
+                            val label = pair.second
+                            CircleCategory(
+                                label = stringResource(label),
+                                iconRes = catIcon(key),
+                                color = categoryColor(key),
+                                selected = cat == key,
+                                onClick = { cat = key }
+                            )
                         }
                     }
+                    Spacer(Modifier.height(4.dp))
                     if (missing.isNotEmpty() && cat != "apk") {
                         Spacer(Modifier.height(10.dp))
                         GlassCard(Modifier.fillMaxWidth()) {
@@ -178,7 +200,12 @@ fun SendScreen(prefs: Prefs, onContinue: (List<Uri>) -> Unit) {
             }
         }
 
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(p.navBg)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+        ) {
             androidx.compose.foundation.layout.Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
