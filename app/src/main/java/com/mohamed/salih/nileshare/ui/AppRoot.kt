@@ -35,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import com.mohamed.salih.nileshare.R
 import com.mohamed.salih.nileshare.core.DeviceReader
 import com.mohamed.salih.nileshare.core.Prefs
+import com.mohamed.salih.nileshare.core.TransferSession
 
 @Composable
 fun AppRoot(
@@ -51,9 +52,11 @@ fun AppRoot(
     var route by remember { mutableStateOf("") }
     val showBanner = prefs.showBanner
     val device = remember { DeviceReader.read(ctx) }
+    val session = remember { TransferSession(ctx) }
 
     val title = when (route) {
         "send" -> stringResource(R.string.send_title)
+        "nearby" -> "الأجهزة القريبة"
         "notif" -> stringResource(R.string.notif_title)
         "receive" -> stringResource(R.string.receive_title)
         "decrypt" -> stringResource(R.string.decrypt_title)
@@ -115,7 +118,11 @@ fun AppRoot(
                 ) { pad ->
                     Box(Modifier.fillMaxSize().padding(pad)) {
                         when {
-                            route == "send" -> SendScreen(prefs) { route = "" }
+                            route == "send" -> SendScreen(prefs) { uris ->
+                                session.offerFiles(uris)
+                                route = "nearby"
+                            }
+                            route == "nearby" -> NearbyScreen(session) { route = "" }
                             route == "notif" -> NotificationsScreen()
                             route == "receive" -> ReceiveScreen(prefs, incoming) {
                                 onConsumeIncoming()
@@ -123,7 +130,10 @@ fun AppRoot(
                             }
                             route == "decrypt" -> DecryptScreen(prefs) { route = "" }
                             route == "about" -> AboutScreen(ctx)
-                            route == "menu" -> MenuScreen { route = it }
+                            route == "menu" -> MenuScreen { target ->
+                                if (target == "nearby") session.reset()
+                                route = target
+                            }
                             tab == 0 -> HomeScreen(
                                 prefs = prefs,
                                 device = device,

@@ -1,0 +1,201 @@
+package com.mohamed.salih.nileshare.core
+
+import android.content.Context
+import android.net.Uri
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
+
+data class Offer(val name: String, val size: Long)
+
+/**
+ * One TCP connection between two devices, carrying files and chat with the same
+ * framing. Every message is a UTF type tag followed by its payload:
+ *   HELLO <name> | OFFER <count> {<name><size>}* | ACCEPT | REJECT
+ *   FILE <name><size><raw bytes> | CHAT <text> | DONE | BYE
+ */
+class Link private constructor(private val socket: Socket) {
+
+    private val input = DataInputStream(BufferedInputStream(socket.getInputStream()))
+    private val output = DataOutputStream(BufferedOutputStream(socket.getOutputStream()))
+
+    @Volatile var paused = false
+    @Volatile var cancelled = false
+
+    companion object {
+        fun host(port: Int, timeoutMs: Int = 120_000): Link {
+            ServerSocket().use { server ->
+                server.reuseAddress = true
+                server.bind(InetSocketAddress(port))
+                server.soTimeout = timeoutMs
+                val s = server.accept()
+                s.tcpNoDelay = true
+                return Link(s)
+            }
+        }
+
+        fun join(host: String, port: Int, timeoutMs: Int = 20_000): Link {
+            val s = Socket()
+            s.connect(InetSocketAddress(host, port), timeoutMs)
+            s.tcpNoDelay = true
+            return Link(s)
+        }
+    }
+
+    fun sendHello(name: String) {
+        output.writeUTF("HELLO")
+        output.writeUTF(name)
+        output.flush()
+    }
+
+    fun readHello(): String {
+        expect("HELLO")
+        return input.readUTF()
+    }
+
+    fun sendOffer(files: List<Offer>) {
+        output.writeUTF("OFFER")
+        output.writeInt(files.size)
+        files.forEach {
+            output.writeUTF(it.name)
+            output.writeLong(it.size)
+        }
+        output.flush()
+    }
+
+    fun readOffer(): List<Offer> {
+        expect("OFFER")
+        val count = input.readInt()
+        return (0 until count).map { Offer(input.readUTF(), input.readLong()) }
+    }
+
+    fun sendDecision(accept: Boolean) {
+        output.writeUTF(if (accept) "ACCEPT" else "REJECT")
+        output.flush()
+    }
+
+    fun readDecision(): Boolean = input.readUTF() == "ACCEPT"
+
+    fun sendChat(text: String) {
+        output.writeUTF("CHAT")
+        output.writeUTF(text)
+        output.flush()
+    }
+
+    fun sendFiles(ctx: Context, uris: List<Uri>, names: List<String>, sizes: List<Long>, onProgress: (Long) -> Unit) {
+        var sent = 0L
+        uris.forEachIndexed { index, uri ->
+            output.writeUTF("FILE")
+            output.writeUTF(names[index])
+            output.writeLong(sizes[index])
+            ctx.contentResolver.openInputStream(uri)?.use { raw ->
+                val buffer = ByteArray(32 * 1024)
+                while (true) {
+                    if (cancelled) throw InterruptedException("cancelled")
+                    while (paused && !cancelled) Thread.sleep(120)
+                    val read = raw.read(buffer)
+                    if (read <= 0) break
+                    output.write(buffer, 0, read)
+                    sent += read
+                    onProgress(sent)
+                }
+            }
+            output.flush()
+        }
+        output.writeUTF("DONE")
+        output.flush()
+    }
+
+    /** Blocking read loop. Returns when the peer sends DONE/BYE or the socket closes. */
+    fun receiveLoop(
+        dir: File,
+        onOffer: (List<Offer>) -> Unit,
+        onDecision: (Boolean) -> Unit,
+        onFileStart: (String, Long) -> Unit,
+        onProgress: (Long) -> Unit,
+        onChat: (String) -> Unit
+    ) {
+        dir.mkdirs()
+        var total = 0L
+        while (true) {
+            val type = try {
+                input.readUTF()
+            } catch (e: Exception) {
+                return
+            }
+            when (type) {
+                "FILE" -> {
+                    val name = input.readUTF()
+                    val size = input.readLong()
+                    val safe = name.replace(Regex("[\\\\/:*?\"<>|]"), "_").take(80).ifEmpty { "file" }
+                    val target = unique(dir, safe)
+                    onFileStart(target.name, size)
+                    FileOutputStream(target).use { out ->
+                        val buffer = ByteArray(32 * 1024)
+                        var remaining = size
+                        while (remaining > 0) {
+                            if (cancelled) throw InterruptedException("cancelled")
+                            while (paused && !cancelled) Thread.sleep(120)
+                            val read = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                            if (read <= 0) break
+                            out.write(buffer, 0, read)
+                            remaining -= read
+                            total += read
+                            onProgress(total)
+                        }
+                    }
+                }
+                "OFFER" -> {
+                    val count = input.readInt()
+                    onOffer((0 until count).map { Offer(input.readUTF(), input.readLong()) })
+                }
+                "ACCEPT" -> onDecision(true)
+                "REJECT" -> onDecision(false)
+                "CHAT" -> onChat(input.readUTF())
+                "DONE", "BYE" -> return
+                else -> return
+            }
+        }
+    }
+
+    fun sendBye() {
+        try {
+            output.writeUTF("BYE")
+            output.flush()
+        } catch (e: Exception) {
+            // ignore
+        }
+    }
+
+    fun close() {
+        try {
+            socket.close()
+        } catch (e: Exception) {
+            // ignore
+        }
+    }
+
+    private fun expect(type: String) {
+        val actual = input.readUTF()
+        if (actual != type) throw IllegalStateException("expected $type got $actual")
+    }
+
+    private fun unique(dir: File, name: String): File {
+        var f = File(dir, name)
+        if (!f.exists()) return f
+        val base = name.substringBeforeLast('.', name)
+        val ext = name.substringAfterLast('.', "")
+        var i = 1
+        while (f.exists()) {
+            f = File(dir, if (ext.isEmpty()) "$base ($i)" else "$base ($i).$ext")
+            i++
+        }
+        return f
+    }
+}

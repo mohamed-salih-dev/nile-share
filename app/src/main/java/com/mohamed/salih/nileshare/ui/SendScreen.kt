@@ -46,7 +46,7 @@ import com.mohamed.salih.nileshare.core.ShareEngine
 private data class Cat(val key: String, val label: Int, val icon: Int, val color: Color, val mime: Array<String>)
 
 @Composable
-fun SendScreen(prefs: Prefs, onDone: () -> Unit) {
+fun SendScreen(prefs: Prefs, onContinue: (List<android.net.Uri>) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
     var picked by remember { mutableStateOf<List<Uri>>(emptyList()) }
@@ -122,9 +122,8 @@ fun SendScreen(prefs: Prefs, onDone: () -> Unit) {
         Button(
             onClick = {
                 if (picked.isNotEmpty()) {
-                    ShareEngine.shareUris(ctx, picked, "*/*", ctx.getString(R.string.send_title))
                     prefs.addHistory(HistoryEntry("files", ShareEngine.displayName(ctx, picked.first()), picked.size, System.currentTimeMillis()))
-                    onDone()
+                    onContinue(picked)
                 }
             },
             enabled = picked.isNotEmpty(),
