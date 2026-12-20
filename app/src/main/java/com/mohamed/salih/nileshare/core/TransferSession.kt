@@ -11,6 +11,8 @@ import androidx.compose.runtime.setValue
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.net.InetSocketAddress
+import java.net.ServerSocket
 
 data class ChatMsg(val text: String, val mine: Boolean, val time: Long, val delivered: Boolean)
 
@@ -84,6 +86,17 @@ class TransferSession(private val ctx: Context) {
     var hsNote by mutableStateOf<String?>(null)
         private set
 
+    private val prober = LanDiscovery.Prober { hosts -> onLanFound(hosts) }
+    private val responder = LanDiscovery.Responder()
+    private var listener: ServerSocket? = null
+    private var listenThread: Thread? = null
+
+    @Volatile
+    private var connecting = false
+
+    /** True when this phone is the one pushing files, false when it is receiving. */
+    val isSending: Boolean get() = sendUris.isNotEmpty()
+
     @Volatile
     private var decision: Boolean? = null
 
@@ -115,6 +128,132 @@ class TransferSession(private val ctx: Context) {
 
     fun useHotspot() {
         transport = Transport.HOTSPOT
+    }
+
+    /**
+     * Receive side: open the hotspot straight away so the code is on screen
+     * before he touches anything, and keep listening on every interface in case
+     * the other phone reaches us another way.
+     */
+    fun beginReceive() {
+        if (link != null) return
+        error = null
+        startListener()
+        responder.start()
+        startHotspotHost()
+        // Best effort: on phones where the hotspot leaves Wi-Fi Direct usable,
+        // the sender can still find us without the code.
+        if (WifiDirect.missing(ctx).isEmpty()) {
+            wifi.start()
+            wifi.discover()
+        }
+    }
+
+    /**
+     * Send side: search by itself first — Wi-Fi Direct, then a shout on the
+     * local network — and connect to whichever answers.
+     */
+    fun beginSend() {
+        if (link != null) {
+            if (sendUris.isNotEmpty()) startSending()
+            return
+        }
+        error = null
+        phase = "discovering"
+        startListener()
+        responder.start()
+        if (WifiDirect.missing(ctx).isEmpty()) {
+            startDiscovery()
+        }
+        prober.start(20_000)
+    }
+
+    /**
+     * The one automatic path. Both phones listen, both scan, and the sending
+     * phone also shouts on the local network. Whichever answers first wins; the
+     * hotspot and the QR code are only offered when all of that fails.
+     */
+    fun beginAutomatic() {
+        if (link != null) {
+            if (sendUris.isNotEmpty()) startSending()
+            return
+        }
+        error = null
+        phase = "discovering"
+        startListener()
+        responder.start()
+        if (WifiDirect.missing(ctx).isEmpty()) {
+            startDiscovery()
+            if (sendUris.isNotEmpty()) prober.start(15_000)
+        } else {
+            // Without the permission Wi-Fi Direct is unusable, but the local
+            // network shout still works and needs no permission at all.
+            if (sendUris.isNotEmpty()) prober.start(15_000)
+        }
+    }
+
+    /**
+     * Listens for the other phone on the shared port. A listener on every
+     * interface covers Wi-Fi Direct, a hotspot and a normal router network with
+     * one code path, so the sending side never has to know which one won.
+     */
+    private fun startListener() {
+        if (listenThread?.isAlive == true) return
+        listenThread = Thread {
+            try {
+                val server = ServerSocket()
+                server.reuseAddress = true
+                server.bind(InetSocketAddress(Hotspot.PORT))
+                listener = server
+                while (true) {
+                    val s = try {
+                        server.accept()
+                    } catch (e: Exception) {
+                        break
+                    }
+                    if (link != null) {
+                        try {
+                            s.close()
+                        } catch (e: Exception) {
+                            // ignore
+                        }
+                        continue
+                    }
+                    try {
+                        s.tcpNoDelay = true
+                        attach(Link.fromSocket(s))
+                    } catch (e: Exception) {
+                        try {
+                            s.close()
+                        } catch (ignored: Exception) {
+                            // ignore
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                // port already taken by an earlier attempt: nothing to do
+            }
+        }.also {
+            it.isDaemon = true
+            it.start()
+        }
+    }
+
+    private fun onLanFound(hosts: List<String>) {
+        if (link != null || connecting) return
+        connecting = true
+        Thread {
+            for (host in hosts) {
+                try {
+                    attach(Link.join(host, Hotspot.PORT, 4000))
+                    connecting = false
+                    return@Thread
+                } catch (e: Exception) {
+                    // try the next address
+                }
+            }
+            connecting = false
+        }.start()
     }
 
     /**
@@ -359,19 +498,23 @@ class TransferSession(private val ctx: Context) {
     private fun onConnection(info: WifiP2pInfo?) {
         if (info == null || !info.groupFormed) return
         isGroupOwner = info.isGroupOwner
+        if (link != null || connecting) return
+        if (info.isGroupOwner) {
+            // The shared listener already accepts the other phone.
+            phase = "linking"
+            return
+        }
         val host = info.groupOwnerAddress?.hostAddress ?: return
         phase = "linking"
+        connecting = true
         Thread {
             try {
-                val l = if (info.isGroupOwner) {
-                    Link.host(WifiDirect.PORT)
-                } else {
-                    Link.join(host, WifiDirect.PORT)
-                }
-                attach(l)
+                attach(Link.join(host, WifiDirect.PORT, 10_000))
             } catch (e: Exception) {
                 error = "الاتصال اتقطع: ${e.message ?: "خطأ"}"
                 phase = "error"
+            } finally {
+                connecting = false
             }
         }.start()
     }
@@ -385,10 +528,8 @@ class TransferSession(private val ctx: Context) {
         receiving = false
         if (link != null) {
             startSending()
-        } else if (transport == Transport.HOTSPOT) {
-            phase = "hotspot"
         } else {
-            startDiscovery()
+            beginSend()
         }
     }
 
@@ -496,6 +637,16 @@ class TransferSession(private val ctx: Context) {
     }
 
     fun reset() {
+        prober.stop()
+        responder.stop()
+        try {
+            listener?.close()
+        } catch (e: Exception) {
+            // ignore
+        }
+        listener = null
+        listenThread = null
+        connecting = false
         phase = "idle"
         error = null
         offers = emptyList()
@@ -515,6 +666,8 @@ class TransferSession(private val ctx: Context) {
     }
 
     fun shutdown() {
+        prober.stop()
+        responder.stop()
         stopDiscovery()
         close()
         stopHotspot()

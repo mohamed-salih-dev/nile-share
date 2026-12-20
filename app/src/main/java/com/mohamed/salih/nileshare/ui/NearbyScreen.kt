@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import com.mohamed.salih.nileshare.R
 import com.mohamed.salih.nileshare.core.Hotspot
 import com.mohamed.salih.nileshare.core.TransferSession
-import com.mohamed.salih.nileshare.core.Transport
 import com.mohamed.salih.nileshare.core.WifiDirect
 
 private fun human(bytes: Long): String = when {
@@ -59,15 +58,15 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
 
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         tick++
-        session.startDiscovery()
+        session.beginAutomatic()
     }
     val missing = remember(tick) { WifiDirect.missing(ctx) }
 
-    // Both phones have to be scanning, otherwise neither one ever appears in the
-    // other's list. Opening this screen now starts discovery on its own.
+    // Receive side shows its code immediately; send side starts searching on
+    // its own. Nobody picks a transport, nobody presses a button first.
     LaunchedEffect(Unit) {
-        if (session.phase == "idle" && session.transport == Transport.DIRECT && WifiDirect.missing(ctx).isEmpty()) {
-            session.startDiscovery()
+        if (session.phase == "idle") {
+            if (session.isSending) session.beginSend() else session.beginReceive()
         }
     }
 
@@ -81,22 +80,68 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
 
         when (session.phase) {
             "idle", "discovering" -> {
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    NeonChip("Wi-Fi Direct", session.transport == Transport.DIRECT, {
-                        session.useDirect()
-                        session.startDiscovery()
-                    }, p.accent)
-                    NeonChip("نقطة اتصال", session.transport == Transport.HOTSPOT, {
-                        session.stopDiscovery()
-                        session.useHotspot()
-                    }, categoryColor("docs"))
-                }
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                        Text(
+                            if (session.isSending) "بيدور على الجهاز التاني…" else "مستني الجهاز التاني…",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = p.accent
+                        )
+                        Text(
+                            if (session.isSending) {
+                                "سيب الجهاز التاني على شاشة الاستقبال وقريب منك، والاتصال هيتعمل لوحده."
+                            } else {
+                                "سيب الشاشة دي مفتوحة — أول ما الجهاز التاني يبعت، الملفات هتوصلك لوحدها."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = p.textDim
+                        )
+                        if (!session.p2pEnabled) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "Wi-Fi Direct مقفول على الجهاز — بندوّر على الشبكة المحلية بدلًا منه.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = p.accent2
+                            )
+                        }
+                    }
 
-                if (session.transport == Transport.HOTSPOT) {
-                    HotspotPane(session, missing, scanning, ssidInput, passInput, onScan = { scanning = true },
+                    if (missing.isNotEmpty()) {
+                        GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                            Text(
+                                "عشان يلاقي الجهاز التاني، أندرويد بيطلب صلاحية «الأجهزة القريبة» (وعلى أندرويد ١٢ وتحت بيسأل عن الموقع). التطبيق مش بيقرا موقعك ولا بيبعت أي حاجة لأي سيرفر.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = p.textDim
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Button(onClick = {
+                                safeLaunch({ }) { permLauncher.launch(missing.toTypedArray()) }
+                            }) { Text("اسمح بالصلاحية") }
+                        }
+                    }
+
+                    if (session.peers.isNotEmpty()) {
+                        LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
+                            items(session.peers) { peer ->
+                                GlassCard(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(peer.name, style = MaterialTheme.typography.titleSmall, color = p.text)
+                                            Text(peer.statusLabel, style = MaterialTheme.typography.bodySmall, color = p.textDim)
+                                        }
+                                        Spacer(Modifier.width(8.dp))
+                                        Button(onClick = { session.connect(peer) }) { Text("اتصال") }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    ScanPane(
+                        scanning = scanning,
+                        ssid = ssidInput,
+                        pass = passInput,
+                        onScan = { scanning = true },
                         onScanResult = { text ->
                             scanning = false
                             val parsed = parseQrPayload(text)
@@ -109,70 +154,9 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
                         onScanCancel = { scanning = false },
                         onSsid = { ssidInput = it },
                         onPass = { passInput = it },
-                        onJoin = { session.joinHotspot(ssidInput.trim(), passInput) })
-                    return@Column
-                }
-
-                if (missing.isNotEmpty()) {
-                    GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                        Text(
-                            "عشان ZAQVILO يلاقي الأجهزة القريبة، أندرويد بيطلب صلاحية «الأجهزة القريبة» (وعلى أندرويد ١٢ وتحت بيسأل عن الموقع). التطبيق مش بيقرا موقعك ولا بيبعت أي حاجة لأي سيرفر — الصلاحية دي هي الطريقة الوحيدة اللي أندرويد بيسمح بيها بالبحث عن أجهزة Wi-Fi Direct.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = p.textDim
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        Button(onClick = {
-                            safeLaunch({ }) { permLauncher.launch(missing.toTypedArray()) }
-                        }) {
-                            Text("اسمح بالصلاحية")
-                        }
-                    }
-                } else if (!WifiDirect.locationOn(ctx)) {
-                    GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                        Text(
-                            "الموقع مقفول من إعدادات الجهاز. أندرويد مش بيعرض أجهزة Wi-Fi Direct والموقع مقفول — افتح الموقع وجرّب تاني، أو استخدم «نقطة اتصال» اللي مش محتاجة البحث ده.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = p.textDim
-                        )
-                    }
-                }
-
-                if (!session.p2pEnabled) {
-                    Text(
-                        "Wi-Fi Direct مقفول على الجهاز — افتح الواي فاي، أو استخدم «نقطة اتصال».",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = p.accent2
+                        onJoin = { session.joinHotspot(ssidInput.trim(), passInput) }
                     )
-                }
-
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { session.startDiscovery() }, modifier = Modifier.weight(1f)) {
-                        Text("ابدأ البحث عن أجهزة")
-                    }
-                    OutlinedButton(onClick = { session.stopDiscovery() }) { Text("وقف") }
-                }
-                Text(
-                    if (session.phase == "discovering") "بيدور… (سيبه شغال على الجهازين)" else "اضغط ابدأ البحث",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = p.accent
-                )
-                if (session.peers.isEmpty()) {
-                    Text("مفيش أجهزة ظاهرة لسه", style = MaterialTheme.typography.bodySmall, color = p.textDim)
-                } else {
-                    LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
-                        items(session.peers) { peer ->
-                            GlassCard(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(peer.name, style = MaterialTheme.typography.titleSmall, color = p.text)
-                                        Text(peer.statusLabel, style = MaterialTheme.typography.bodySmall, color = p.textDim)
-                                    }
-                                    Spacer(Modifier.width(8.dp))
-                                    Button(onClick = { session.connect(peer) }) { Text("اتصال") }
-                                }
-                            }
-                        }
-                    }
+                    Spacer(Modifier.height(16.dp))
                 }
             }
 
@@ -185,7 +169,7 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
             }
 
             "connecting", "linking" -> {
-                Text("بيتصل بـ ${session.peerName}…", style = MaterialTheme.typography.bodyMedium, color = p.text)
+                Text("بيعمل اتصال…", style = MaterialTheme.typography.bodyMedium, color = p.text)
                 Text("سيب الشاشتين مفتوحين وقريبين من بعض", style = MaterialTheme.typography.bodySmall, color = p.textDim)
             }
 
@@ -273,9 +257,7 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
 }
 
 @Composable
-private fun HotspotPane(
-    session: TransferSession,
-    missing: List<String>,
+private fun ScanPane(
     scanning: Boolean,
     ssid: String,
     pass: String,
@@ -287,74 +269,42 @@ private fun HotspotPane(
     onJoin: () -> Unit
 ) {
     val p = LocalPalette.current
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Spacer(Modifier.height(10.dp))
+    GlassCard(Modifier.fillMaxWidth()) {
+        Text("الكود على الجهاز التاني", style = MaterialTheme.typography.titleSmall, color = p.accent)
         Text(
-            "نقطة اتصال: جهاز يشغّل الشبكة والتاني يدخل عليها، وبعدها الملفات تمشي على أسرع اتصال ممكن بين الجهازين — من غير راوتر ومن غير نت.",
+            "لو البحث التلقائي ما لاقاش الجهاز، امسح الكود اللي على شاشة الاستقبال في الجهاز التاني.",
             style = MaterialTheme.typography.bodySmall,
             color = p.textDim
         )
-        Spacer(Modifier.height(12.dp))
-
-        if (missing.isNotEmpty()) {
-            Text(
-                "لازم صلاحية «الأجهزة القريبة» (وعلى أندرويد ١٢ وتحت صلاحية الموقع) قبل ما نقطة الاتصال تشتغل.",
-                style = MaterialTheme.typography.bodySmall,
-                color = p.accent2
+        Spacer(Modifier.height(10.dp))
+        if (scanning) {
+            QrScanner(onResult = onScanResult, onCancel = onScanCancel)
+        } else {
+            OutlinedButton(onClick = onScan, modifier = Modifier.fillMaxWidth()) {
+                Text("امسح كود الجهاز التاني")
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = ssid,
+                onValueChange = onSsid,
+                label = { Text("اسم الشبكة") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(6.dp))
+            OutlinedTextField(
+                value = pass,
+                onValueChange = onPass,
+                label = { Text("كلمة السر") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(8.dp))
-        }
-
-        GlassCard(Modifier.fillMaxWidth()) {
-            Text("الجهاز ده يشغّل الشبكة", style = MaterialTheme.typography.titleSmall, color = p.accent)
-            Text(
-                "هيظهر اسم شبكة وكلمة سر، والجهاز التاني يدخل بيهم.",
-                style = MaterialTheme.typography.bodySmall,
-                color = p.textDim
-            )
-            Spacer(Modifier.height(10.dp))
-            Button(onClick = { session.startHotspotHost() }, modifier = Modifier.fillMaxWidth()) {
-                Text("اعمل نقطة اتصال")
+            Button(onClick = onJoin, enabled = ssid.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+                Text("اتصل")
             }
         }
-
-        Spacer(Modifier.height(12.dp))
-
-        GlassCard(Modifier.fillMaxWidth()) {
-            Text("الجهاز ده يدخل على شبكة", style = MaterialTheme.typography.titleSmall, color = p.accent)
-            Spacer(Modifier.height(8.dp))
-            if (scanning) {
-                QrScanner(onResult = onScanResult, onCancel = onScanCancel)
-            } else {
-                Button(onClick = onScan, modifier = Modifier.fillMaxWidth()) {
-                    Text("امسح كود الجهاز التاني")
-                }
-                Spacer(Modifier.height(10.dp))
-                Text("أو اكتب الاسم وكلمة السر:", style = MaterialTheme.typography.bodySmall, color = p.textDim)
-                Spacer(Modifier.height(6.dp))
-                OutlinedTextField(
-                    value = ssid,
-                    onValueChange = onSsid,
-                    label = { Text("اسم الشبكة") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(6.dp))
-                OutlinedTextField(
-                    value = pass,
-                    onValueChange = onPass,
-                    label = { Text("كلمة السر") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(10.dp))
-                Button(
-                    onClick = onJoin,
-                    enabled = ssid.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("اتصل") }
-            }
-        }
-        Spacer(Modifier.height(16.dp))
     }
 }
 
@@ -377,7 +327,7 @@ private fun HotspotProgress(session: TransferSession) {
             Text("امسح الكود من الجهاز التاني:", style = MaterialTheme.typography.bodySmall, color = p.textDim)
             Spacer(Modifier.height(8.dp))
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                QrImage(qrPayload(session.hsSsid, session.hsPass, session.hsIp))
+                QrImage(qrPayload(session.hsSsid, session.hsPass, session.hsIp), sizeDp = 260)
             }
             Spacer(Modifier.height(10.dp))
             Text(
@@ -388,6 +338,8 @@ private fun HotspotProgress(session: TransferSession) {
         }
         Spacer(Modifier.height(10.dp))
         Text("مستني الجهاز التاني يدخل…", style = MaterialTheme.typography.bodySmall, color = p.accent2)
+    } else if (session.hsRole == "host") {
+        Text("بشغّل نقطة الاتصال…", style = MaterialTheme.typography.bodySmall, color = p.textDim)
     } else if (session.hsRole == "guest") {
         Text("بيدخل على الشبكة…", style = MaterialTheme.typography.bodySmall, color = p.textDim)
     }

@@ -53,6 +53,9 @@ class Link private constructor(private val socket: Socket) {
          * route is still mobile data, so the socket has to be bound to the
          * hotspot network or the connection goes out the wrong door.
          */
+        /** Wrap a socket that was already accepted by our own listener. */
+        fun fromSocket(socket: Socket): Link = Link(socket)
+
         fun joinOn(network: Network, host: String, port: Int, timeoutMs: Int = 20_000): Link {
             val s = Socket()
             try {
