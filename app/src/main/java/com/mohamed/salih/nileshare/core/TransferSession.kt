@@ -76,6 +76,13 @@ class TransferSession(private val ctx: Context) {
         private set
     var p2pEnabled by mutableStateOf(true)
         private set
+
+    /** Last framework-level Wi-Fi Direct complaint. Kept for diagnosis only. */
+    var lastDiagnostic by mutableStateOf<String?>(null)
+        private set
+
+    @Volatile
+    private var discoverFailures = 0
     var hsRole by mutableStateOf("")
         private set
     var hsSsid by mutableStateOf("")
@@ -117,7 +124,10 @@ class TransferSession(private val ctx: Context) {
     val store = FileStore(ctx)
 
     init {
-        wifi.onPeers = { list -> peers = list }
+        wifi.onPeers = { list ->
+            peers = list
+            if (list.isNotEmpty()) discoverFailures = 0
+        }
         wifi.onThisDevice = { name -> myName = name }
         wifi.onError = { msg ->
             // A failed peer scan is irrelevant once the phones are already
@@ -125,6 +135,10 @@ class TransferSession(private val ctx: Context) {
             if (link == null && error == null) error = msg
         }
         wifi.onState = { enabled -> p2pEnabled = enabled }
+        wifi.onDiagnostic = { msg ->
+            lastDiagnostic = msg
+            if (peers.isEmpty()) discoverFailures++
+        }
         wifi.onConnection = { info -> onConnection(info) }
         wifi.start()
     }
@@ -290,6 +304,12 @@ class TransferSession(private val ctx: Context) {
                 waited += 250
                 if (waited >= 8000) {
                     waited = 0
+                    if (discoverFailures >= 4) {
+                        // This ROM refuses peer discovery; the local-network
+                        // shout and the code are the routes that still work.
+                        stopDiscovery()
+                        break
+                    }
                     if (discovering) wifi.discover()
                 }
             }

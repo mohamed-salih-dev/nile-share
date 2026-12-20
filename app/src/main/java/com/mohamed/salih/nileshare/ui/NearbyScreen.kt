@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -350,7 +351,15 @@ private fun ScanPane(
     onJoin: () -> Unit
 ) {
     val p = LocalPalette.current
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(6.dp))
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        HorizontalDivider(Modifier.weight(1f), color = p.cardBorder)
+        Text("أو", style = MaterialTheme.typography.titleSmall, color = p.textDim, modifier = Modifier.padding(horizontal = 12.dp))
+        HorizontalDivider(Modifier.weight(1f), color = p.cardBorder)
+    }
     GlassCard(Modifier.fillMaxWidth()) {
         Text("الكود على الجهاز التاني", style = MaterialTheme.typography.titleSmall, color = p.accent)
         Text(
@@ -362,8 +371,8 @@ private fun ScanPane(
         if (scanning) {
             QrScanner(onResult = onScanResult, onCancel = onScanCancel)
         } else {
-            OutlinedButton(onClick = onScan, modifier = Modifier.fillMaxWidth()) {
-                Text("امسح كود الجهاز التاني")
+            Button(onClick = onScan, modifier = Modifier.fillMaxWidth()) {
+                Text("امسح كود الجهاز التاني", color = androidx.compose.ui.graphics.Color.White)
             }
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
@@ -382,8 +391,16 @@ private fun ScanPane(
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(8.dp))
-            Button(onClick = onJoin, enabled = ssid.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
-                Text("اتصل")
+            Button(onClick = onJoin, modifier = Modifier.fillMaxWidth()) {
+                Text("اتصل", color = androidx.compose.ui.graphics.Color.White)
+            }
+            if (ssid.isBlank()) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "اكتب اسم الشبكة (أو امسح الكود) الأول.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = p.textDim
+                )
             }
         }
     }

@@ -44,6 +44,12 @@ class WifiDirect(private val ctx: Context) {
     var onError: ((String) -> Unit)? = null
     var onState: ((Boolean) -> Unit)? = null
 
+    /**
+     * Framework noise (INTERNAL_ERROR, BUSY, UNSUPPORTED). The user cannot act
+     * on any of it, so it never reaches the screen.
+     */
+    var onDiagnostic: ((String) -> Unit)? = null
+
     companion object {
         const val PORT = 8988
 
@@ -159,13 +165,13 @@ class WifiDirect(private val ctx: Context) {
             m.discoverPeers(c, object : WifiP2pManager.ActionListener {
                 override fun onSuccess() = Unit
                 override fun onFailure(reason: Int) {
-                    onError?.invoke(reasonText(reason))
+                    onDiagnostic?.invoke("discoverPeers failed: ${reasonText(reason)}")
                 }
             })
         } catch (e: SecurityException) {
             onError?.invoke("محتاج صلاحية «الأجهزة القريبة»")
         } catch (e: Exception) {
-            onError?.invoke("البحث فشل: ${e.message ?: "خطأ غير معروف"}")
+            onDiagnostic?.invoke("discoverPeers threw: ${e.message}")
         }
     }
 
@@ -209,7 +215,10 @@ class WifiDirect(private val ctx: Context) {
         m.connect(c, config, object : WifiP2pManager.ActionListener {
             override fun onSuccess() = Unit
             override fun onFailure(reason: Int) {
-                onError?.invoke(reasonText(reason))
+                // This one is a real attempt the user asked for, so it is shown,
+                // but in plain words rather than a framework code.
+                onDiagnostic?.invoke("connect failed: ${reasonText(reason)}")
+                onError?.invoke("مش قادر أتصل بالجهاز ده — جرّب الجهاز التاني أو امسح الكود")
             }
         })
     }
