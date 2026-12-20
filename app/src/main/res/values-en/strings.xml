@@ -153,4 +153,15 @@
     <string name="about_default_text">Zohary Share shares files between nearby devices with no internet. Pick your files, connect to a nearby device, send — photos, video, audio, documents, apps. No account, no server, no unnecessary permissions.</string>
     <string name="about_default_dev">Built by Mohamed Salih, web and app developer.</string>
     <string name="launch_failed">Cannot open that system screen on this device. Try again.</string>
+    <string name="save_target_title">Save location</string>
+    <string name="save_target_app">App folder</string>
+    <string name="save_target_app_desc">Inside the app — always available, no permission</string>
+    <string name="save_target_downloads">Downloads</string>
+    <string name="save_target_downloads_desc">Download/Zohary Share — shows in the Files app</string>
+    <string name="save_target_pictures">Pictures</string>
+    <string name="save_target_pictures_desc">Pictures/Zohary Share — images only</string>
+    <string name="save_target_unavailable">Needs Android 10 or newer</string>
+    <string name="save_target_system">System folder…</string>
+    <string name="save_target_system_desc">System picker — not present on every device</string>
+    <string name="saved_to">Saved to %1$s</string>
 </resources>

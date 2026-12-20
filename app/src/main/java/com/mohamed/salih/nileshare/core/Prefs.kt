@@ -22,6 +22,10 @@ class Prefs(ctx: Context) {
         get() = sp.getString("filter", "all") ?: "all"
         set(v) = sp.edit().putString("filter", v).apply()
 
+    var saveTarget: String
+        get() = sp.getString("save_target", "app") ?: "app"
+        set(v) = sp.edit().putString("save_target", v).apply()
+
     var folderUri: String?
         get() = sp.getString("folder", null)
         set(v) = sp.edit().putString("folder", v).apply()

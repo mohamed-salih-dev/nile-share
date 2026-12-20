@@ -153,4 +153,15 @@
     <string name="about_default_text">Zohary Share تطبيق لمشاركة الملفات بين الأجهزة القريبة من غير إنترنت. بتختار ملفاتك، بتتصل بجهاز قريب، وبتبعت — صور، فيديو، صوت، مستندات، وتطبيقات. مفيش حساب، مفيش سيرفر، ومفيش صلاحيات مش لازمة.</string>
     <string name="about_default_dev">التطبيق من تطوير محمد صالح — مبرمج مواقع وتطبيقات.</string>
     <string name="launch_failed">مش قادر أفتح الشاشة دي على الجهاز. جرّب تاني.</string>
+    <string name="save_target_title">مكان الحفظ</string>
+    <string name="save_target_app">مجلد التطبيق</string>
+    <string name="save_target_app_desc">جوه التطبيق — متاح دايماً ومن غير أي صلاحية</string>
+    <string name="save_target_downloads">التنزيلات</string>
+    <string name="save_target_downloads_desc">Download/Zohary Share — بيظهر في تطبيق الملفات</string>
+    <string name="save_target_pictures">الصور</string>
+    <string name="save_target_pictures_desc">Pictures/Zohary Share — الصور بس</string>
+    <string name="save_target_unavailable">محتاج أندرويد ١٠ أو أحدث</string>
+    <string name="save_target_system">مجلد من النظام…</string>
+    <string name="save_target_system_desc">منتقي النظام — مش موجود على كل الأجهزة</string>
+    <string name="saved_to">اتحفظ في %1$s</string>
 </resources>

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -40,6 +41,8 @@ import com.google.android.gms.ads.RequestConfiguration
 import com.mohamed.salih.nileshare.BuildConfig
 import com.mohamed.salih.nileshare.R
 import com.mohamed.salih.nileshare.core.Prefs
+import com.mohamed.salih.nileshare.core.SaveTarget
+import com.mohamed.salih.nileshare.core.SaveTargets
 import com.mohamed.salih.nileshare.core.WifiDirect
 
 private fun applyAdRating(rating: String) {
@@ -88,7 +91,7 @@ fun SettingsScreen(
 ) {
     val ctx = LocalContext.current
     val p = LocalPalette.current
-    var folder by remember { mutableStateOf(prefs.folderUri) }
+    var target by remember { mutableStateOf(SaveTarget.from(prefs.saveTarget)) }
     var filter by remember { mutableStateOf(prefs.filter) }
     var rating by remember { mutableStateOf(prefs.maxAdRating) }
     var encrypt by remember { mutableStateOf(prefs.encryptByDefault) }
@@ -172,24 +175,55 @@ fun SettingsScreen(
             }
         }
 
-        Section(stringResource(R.string.settings_folder)) {
-            Text(
-                folder?.let { Uri.parse(it).lastPathSegment ?: it } ?: stringResource(R.string.settings_folder_none),
-                style = MaterialTheme.typography.bodyMedium,
-                color = p.text
-            )
-            Text(
-                stringResource(R.string.settings_folder_desc),
-                style = MaterialTheme.typography.bodySmall,
-                color = p.textDim
-            )
+        Section(stringResource(R.string.save_target_title)) {
+            SaveTarget.entries.forEach { t ->
+                val avail = SaveTargets.available(t)
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(
+                        selected = target == t,
+                        enabled = avail,
+                        onClick = {
+                            if (avail) {
+                                target = t
+                                prefs.saveTarget = t.id
+                            }
+                        }
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            when (t) {
+                                SaveTarget.APP -> stringResource(R.string.save_target_app)
+                                SaveTarget.DOWNLOADS -> stringResource(R.string.save_target_downloads)
+                                SaveTarget.PICTURES -> stringResource(R.string.save_target_pictures)
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (avail) p.text else p.textDim
+                        )
+                        Text(
+                            if (avail) SaveTargets.locationText(ctx, t)
+                            else stringResource(R.string.save_target_unavailable),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = p.textDim
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
             TextButton(onClick = {
                 launchError = null
                 onClearFolderError()
                 onPickFolder()
             }) {
-                Text(stringResource(R.string.settings_folder_pick))
+                Text(stringResource(R.string.save_target_system), color = p.accent)
             }
+            Text(
+                stringResource(R.string.save_target_system_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = p.textDim
+            )
             val err = folderError ?: launchError
             if (err != null) {
                 Text(
