@@ -166,21 +166,13 @@ class TransferSession(private val ctx: Context) {
         responder.start()
         val canSearch = WifiDirect.missing(ctx).isEmpty() && WifiDirect.wifiOn(ctx)
         if (canSearch) {
-            // Five seconds of the automatic path before the code appears. The
-            // phone cannot host a hotspot and be visible to Wi-Fi Direct at the
-            // same time on Android 11, so this order is what keeps it automatic.
+            // The screen counts five seconds visibly and then calls showCode().
+            // Keeping the timing in the UI means a stuck internal flag can never
+            // strand this screen on "searching" again.
             phase = "discovering"
             startDiscovery()
-            Thread {
-                try {
-                    Thread.sleep(5_000)
-                } catch (e: InterruptedException) {
-                    return@Thread
-                }
-                if (link == null && !connecting && phase == "discovering") startHotspotHost()
-            }.also { it.isDaemon = true; it.start() }
         } else {
-            startHotspotHost()
+            showCode()
         }
     }
 
@@ -346,14 +338,33 @@ class TransferSession(private val ctx: Context) {
 
     // ---- hotspot: one phone hosts ----
 
+    /**
+     * Opens the hotspot and shows the code no matter what the search flags say.
+     * This is the guaranteed exit from the searching state.
+     */
+    fun showCode() {
+        if (link != null) return
+        if (hsRole == "host" && hsSsid.isNotBlank()) {
+            phase = "hotspot"
+            return
+        }
+        startHotspotHost()
+    }
+
     fun startHotspotHost() {
         error = null
+        hsRole = "host"
+        // Move the screen to the code pane first, so a refusal below cannot
+        // leave it looking like it is still searching.
+        phase = "hotspot"
         if (!Hotspot.supported()) {
             error = "نقطة الاتصال محتاجة أندرويد ٨ أو أحدث"
+            hsNote = null
             return
         }
         if (WifiDirect.missing(ctx).isNotEmpty()) {
             error = "محتاج صلاحية «الأجهزة القريبة» (وعلى أندرويد ١٢ وتحت صلاحية الموقع) الأول"
+            hsNote = null
             return
         }
         // Wi-Fi Direct scanning and an access point cannot run together on

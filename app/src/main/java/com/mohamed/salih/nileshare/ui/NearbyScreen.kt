@@ -64,6 +64,7 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
     var ssidInput by remember { mutableStateOf("") }
     var passInput by remember { mutableStateOf("") }
     var addressInput by remember { mutableStateOf("192.168.43.1") }
+    var countdown by remember { mutableIntStateOf(5) }
 
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         tick++
@@ -97,6 +98,20 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
         }
     }
 
+    val receiveSearching = !session.isSending &&
+        (session.phase == "idle" || session.phase == "discovering")
+    // The countdown lives here, on screen, so it is always visible and always
+    // ends with the code. Five seconds, counted in front of him.
+    LaunchedEffect(receiveSearching) {
+        if (!receiveSearching) return@LaunchedEffect
+        countdown = 5
+        while (countdown > 0) {
+            kotlinx.coroutines.delay(1000)
+            countdown -= 1
+        }
+        session.showCode()
+    }
+
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         val error = session.error
         val live = session.phase in setOf("connected", "offered", "offering", "sending", "receiving", "done")
@@ -111,15 +126,21 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                         Text(
-                            if (session.isSending) "بيدور على الجهاز التاني…" else "بيدور على جهاز قريب…",
+                            when {
+                                session.isSending -> "بيدور على الجهاز التاني…"
+                                countdown > 0 -> "بيدور على جهاز قريب… ($countdown)"
+                                else -> "بجهّز الكود…"
+                            },
                             style = MaterialTheme.typography.titleSmall,
                             color = p.accent
                         )
                         Text(
                             if (session.isSending) {
                                 "سيب الجهاز التاني على شاشة الاستقبال وقريب منك، والاتصال هيتعمل لوحده."
+                            } else if (countdown > 0) {
+                                "سيب الشاشة دي مفتوحة — بعد خمس ثواني هيظهر كود تمسحه من التليفون التاني."
                             } else {
-                                "سيب الشاشة دي مفتوحة — لو ملقاش جهاز في ٥ ثواني هيظهر كود تمسحه من التليفون التاني."
+                                "بجهّز كود الاتصال…"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = p.textDim
@@ -203,6 +224,10 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
                                 }
                             }) { Text("شغّل الواي فاي") }
                         }
+                    }
+
+                    if (!session.isSending && countdown == 0 && session.phase != "hotspot") {
+                        LaunchedEffect(countdown) { session.showCode() }
                     }
 
                     if (session.peers.isNotEmpty()) {
