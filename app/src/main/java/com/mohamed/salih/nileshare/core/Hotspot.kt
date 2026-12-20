@@ -161,11 +161,6 @@ class HotspotGuest(private val ctx: Context) {
         val spec = WifiNetworkSpecifier.Builder().setSsid(ssid).apply {
             if (pass.isNotBlank()) setWpa2Passphrase(pass)
         }.build()
-        val request = NetworkRequest.Builder()
-            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-            .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-            .setNetworkSpecifier(spec)
-            .build()
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(n: Network) {
                 network = n
@@ -182,10 +177,35 @@ class HotspotGuest(private val ctx: Context) {
             }
         }
         callback = cb
-        try {
-            manager.requestNetwork(request, cb, 45_000)
+        // Two shapes of the same request. Some ROMs refuse the one that drops
+        // the internet capability, so the plain form is tried as well before
+        // giving up; both are ordinary ConnectivityManager requests.
+        val strict = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .setNetworkSpecifier(spec)
+            .build()
+        val plain = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .setNetworkSpecifier(spec)
+            .build()
+        val started = try {
+            manager.requestNetwork(strict, cb, 45_000)
+            true
         } catch (e: SecurityException) {
-            onError("محتاج صلاحية الموقع عشان يتصل بالشبكة")
+            false
+        } catch (e: IllegalArgumentException) {
+            false
+        } catch (e: Exception) {
+            false
+        }
+        if (started) return
+        try {
+            manager.requestNetwork(plain, cb, 45_000)
+        } catch (e: SecurityException) {
+            onError("أندرويد رفض طلب الشبكة — صلاحية الموقع للتطبيق لازم تكون مفتوحة (السماح عند الاستخدام)")
+        } catch (e: IllegalArgumentException) {
+            onError("اسم الشبكة أو كلمة السر مش مقبولين — امسح الكود تاني")
         } catch (e: Exception) {
             onError("مش قادر أطلب الشبكة: ${e.message ?: "خطأ"}")
         }

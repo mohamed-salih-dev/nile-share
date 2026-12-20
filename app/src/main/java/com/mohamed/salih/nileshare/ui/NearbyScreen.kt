@@ -245,6 +245,9 @@ fun NearbyScreen(
             }
 
             "hotspot" -> {
+                if (sending && session.hsRole == "host") {
+                    LaunchedEffect(session.phase) { session.beginSend() }
+                }
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     LocationGate(
                         permMissing = if (session.needsPermission) missing.ifEmpty { WifiDirect.permissions().toList() } else missing,
@@ -256,7 +259,13 @@ fun NearbyScreen(
                     )
                     HotspotProgress(session)
                     Spacer(Modifier.height(12.dp))
-                    OutlinedButton(onClick = { session.stopHotspot(); session.reset() }) { Text("قفل نقطة الاتصال") }
+                    if (session.hsRole == "host") {
+                        OutlinedButton(onClick = { session.stopHotspot(); session.reset() }) { Text("قفل نقطة الاتصال") }
+                    } else {
+                        // A sender never owns the other phone's hotspot, so it
+                        // gets a plain cancel instead of a close button.
+                        OutlinedButton(onClick = { session.stopHotspot(); session.retry() }) { Text("جرّب تاني") }
+                    }
                 }
             }
 
@@ -596,14 +605,13 @@ private fun HotspotProgress(session: TransferSession) {
     } else if (session.hsRole == "host") {
         Text("بشغّل نقطة الاتصال…", style = MaterialTheme.typography.bodySmall, color = p.textDim)
     } else if (session.hsRole == "guest") {
-        val failure = session.error
-        if (failure == null) {
+        if (session.error == null) {
             Text("بيدخل على الشبكة…", style = MaterialTheme.typography.bodySmall, color = p.textDim)
             Spacer(Modifier.height(8.dp))
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         } else {
-            Text(failure, style = MaterialTheme.typography.bodyMedium, color = p.accent2)
-            Spacer(Modifier.height(8.dp))
+            // The card at the top already carries the message; this only says
+            // what to do about it.
             Text(
                 "اتأكد إن الجهاز التاني لسه شغال نقطة اتصال، وبعدها جرّب تاني.",
                 style = MaterialTheme.typography.bodySmall,

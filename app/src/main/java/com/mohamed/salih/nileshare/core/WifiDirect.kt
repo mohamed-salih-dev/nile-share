@@ -57,7 +57,12 @@ class WifiDirect(private val ctx: Context) {
             if (Build.VERSION.SDK_INT >= 33) {
                 arrayOf(Manifest.permission.NEARBY_WIFI_DEVICES)
             } else {
-                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+                // Coarse is declared alongside fine: the Wi-Fi APIs on Android 11
+                // check the pair, and a grant of fine alone does not always cover it.
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
             }
 
         fun missing(ctx: Context): List<String> =
