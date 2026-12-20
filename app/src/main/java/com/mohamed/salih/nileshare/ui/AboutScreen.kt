@@ -99,9 +99,6 @@ fun AboutScreen(ctx: Context, content: AboutContent) {
             TextButton(onClick = { openUrl(ctx, content.privacy.ifBlank { Links.PRIVACY }) }) {
                 Text(stringResource(R.string.about_privacy), color = p.accent)
             }
-            TextButton(onClick = { openUrl(ctx, Links.SOURCE) }) {
-                Text(stringResource(R.string.about_source), color = p.accent)
-            }
             Text(
                 "${stringResource(R.string.about_version)}: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                 style = MaterialTheme.typography.bodySmall,

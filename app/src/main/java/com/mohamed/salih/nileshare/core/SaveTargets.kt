@@ -11,7 +11,8 @@ import java.io.File
 enum class SaveTarget(val id: String) {
     APP("app"),
     DOWNLOADS("downloads"),
-    PICTURES("pictures");
+    PICTURES("pictures"),
+    CUSTOM("custom");
 
     companion object {
         fun from(id: String?): SaveTarget = entries.firstOrNull { it.id == id } ?: APP
@@ -29,13 +30,17 @@ object SaveTargets {
 
     fun available(target: SaveTarget): Boolean = when (target) {
         SaveTarget.APP -> true
-        SaveTarget.DOWNLOADS, SaveTarget.PICTURES -> Build.VERSION.SDK_INT >= 29
+        SaveTarget.DOWNLOADS, SaveTarget.PICTURES, SaveTarget.CUSTOM -> Build.VERSION.SDK_INT >= 29
     }
 
-    fun locationText(ctx: Context, target: SaveTarget): String = when (target) {
+    fun locationText(ctx: Context, target: SaveTarget, prefs: Prefs? = null): String = when (target) {
         SaveTarget.APP -> appFolder(ctx)?.absolutePath ?: "—"
         SaveTarget.DOWNLOADS -> "Download/$FOLDER"
         SaveTarget.PICTURES -> "Pictures/$FOLDER"
+        SaveTarget.CUSTOM -> {
+            val c = Destinations.byId(prefs?.destCollection) ?: Destinations.all.first()
+            Destinations.pathOf(c, prefs?.destSub ?: "")
+        }
     }
 
     fun appFolder(ctx: Context): File? =

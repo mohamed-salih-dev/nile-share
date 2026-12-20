@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.mohamed.salih.nileshare.core.FileStore
 import com.mohamed.salih.nileshare.core.Prefs
 import com.mohamed.salih.nileshare.core.SaveTarget
+import com.mohamed.salih.nileshare.core.Destinations
 import com.mohamed.salih.nileshare.core.SaveTargets
 import com.mohamed.salih.nileshare.ui.AppRoot
 import com.mohamed.salih.nileshare.ui.IncomingItem
@@ -119,11 +120,17 @@ class MainActivity : ComponentActivity() {
         val appCtx = applicationContext
         Thread {
             val store = FileStore(appCtx)
-            val target = SaveTarget.from(Prefs(appCtx).saveTarget)
+            val prefs = Prefs(appCtx)
+            val target = SaveTarget.from(prefs.saveTarget)
             uris.forEach { uri ->
                 val saved = store.save(appCtx, uri, "in")
                 if (saved != null) {
-                    SaveTargets.export(appCtx, saved.file, saved.mime, target)
+                    if (target == SaveTarget.CUSTOM) {
+                        val coll = Destinations.byId(prefs.destCollection) ?: Destinations.all.first()
+                        Destinations.save(appCtx, saved.file, saved.name, saved.mime, coll, prefs.destSub ?: "")
+                    } else {
+                        SaveTargets.export(appCtx, saved.file, saved.mime, target)
+                    }
                 }
                 val label = saved?.name ?: (uri.lastPathSegment ?: "file")
                 synchronized(items) { items.add(IncomingItem(label, uri, null)) }

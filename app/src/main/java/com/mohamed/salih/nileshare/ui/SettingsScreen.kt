@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,12 +15,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
@@ -46,6 +50,7 @@ import com.mohamed.salih.nileshare.BuildConfig
 import com.mohamed.salih.nileshare.R
 import com.mohamed.salih.nileshare.core.Prefs
 import com.mohamed.salih.nileshare.core.SaveTarget
+import com.mohamed.salih.nileshare.core.Destinations
 import com.mohamed.salih.nileshare.core.SaveTargets
 import com.mohamed.salih.nileshare.core.WifiDirect
 
@@ -100,6 +105,9 @@ fun SettingsScreen(
     var rating by remember { mutableStateOf(prefs.maxAdRating) }
     var encrypt by remember { mutableStateOf(prefs.encryptByDefault) }
     var tick by remember { mutableIntStateOf(0) }
+    var coll by remember { mutableStateOf(prefs.destCollection) }
+    var sub by remember { mutableStateOf(prefs.destSub ?: "") }
+    var newSub by remember { mutableStateOf("") }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -210,12 +218,13 @@ fun SettingsScreen(
                                 SaveTarget.APP -> stringResource(R.string.save_target_app)
                                 SaveTarget.DOWNLOADS -> stringResource(R.string.save_target_downloads)
                                 SaveTarget.PICTURES -> stringResource(R.string.save_target_pictures)
+                                SaveTarget.CUSTOM -> stringResource(R.string.dest_custom_short)
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (avail) p.text else p.textDim
                         )
                         Text(
-                            if (avail) SaveTargets.locationText(ctx, t)
+                            if (avail) SaveTargets.locationText(ctx, t, prefs)
                             else stringResource(R.string.save_target_unavailable),
                             style = MaterialTheme.typography.bodySmall,
                             color = p.textDim
@@ -223,25 +232,95 @@ fun SettingsScreen(
                     }
                 }
             }
-            Spacer(Modifier.height(6.dp))
-            TextButton(onClick = {
-                launchError = null
-                onClearFolderError()
-                onPickFolder()
-            }) {
-                Text(stringResource(R.string.save_target_system), color = p.accent)
-            }
+            Spacer(Modifier.height(14.dp))
             Text(
-                stringResource(R.string.save_target_system_desc),
+                stringResource(R.string.dest_custom_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = p.text
+            )
+            Text(
+                stringResource(R.string.dest_custom_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = p.textDim
             )
-            if ((folderError ?: launchError) != null) {
+            Spacer(Modifier.height(8.dp))
+            val anyBlocked = Destinations.all.any { !Destinations.writable(it) }
+            Destinations.all.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { c ->
+                        val ok = Destinations.writable(c)
+                        NeonChip(
+                            stringResource(c.labelRes),
+                            ok && coll == c.id,
+                            {
+                                if (!ok) return@NeonChip
+                                coll = c.id
+                                prefs.destCollection = c.id
+                                prefs.saveTarget = SaveTarget.CUSTOM.id
+                                target = SaveTarget.CUSTOM
+                            },
+                            if (ok) p.accent else Color(0xFF6B7280)
+                        )
+                    }
+                }
+            }
+            if (anyBlocked) {
                 Text(
-                    stringResource(R.string.save_target_system_unavailable),
-                    style = MaterialTheme.typography.bodySmall,
+                    stringResource(R.string.dest_not_writable),
+                    style = MaterialTheme.typography.labelSmall,
                     color = p.accent2
                 )
+            }
+            if (coll != null) {
+                val c = Destinations.byId(coll)!!
+                val canWrite = Destinations.writable(c)
+                val subs = remember(coll, tick) { if (canWrite) Destinations.subFolders(ctx, c) else emptyList() }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    stringResource(R.string.dest_saves_to, Destinations.pathOf(c, sub)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = p.accent2
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    NeonChip(stringResource(R.string.dest_no_sub), sub.isEmpty(), {
+                        sub = ""
+                        prefs.destSub = ""
+                        prefs.saveTarget = SaveTarget.CUSTOM.id
+                    }, p.accent)
+                    subs.forEach { name ->
+                        NeonChip(name, sub == name, {
+                            if (!canWrite) return@NeonChip
+                            sub = name
+                            prefs.destSub = name
+                            prefs.saveTarget = SaveTarget.CUSTOM.id
+                        }, if (canWrite) categoryColor("docs") else Color(0xFF6B7280))
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = newSub,
+                        onValueChange = { newSub = it.take(40) },
+                        label = { Text(stringResource(R.string.dest_new_sub_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        enabled = newSub.isNotBlank() && canWrite,
+                        onClick = {
+                            val name = newSub.trim()
+                            sub = name
+                            prefs.destSub = name
+                            prefs.destCollection = c.id
+                            prefs.saveTarget = SaveTarget.CUSTOM.id
+                            target = SaveTarget.CUSTOM
+                            newSub = ""
+                        }
+                    ) { Text(stringResource(R.string.dest_use_name)) }
+                }
             }
         }
 
@@ -282,9 +361,6 @@ fun SettingsScreen(
             )
             TextButton(onClick = { openUrl(ctx, Links.PRIVACY) }) {
                 Text(stringResource(R.string.about_privacy))
-            }
-            TextButton(onClick = { openUrl(ctx, Links.SOURCE) }) {
-                Text(stringResource(R.string.about_source))
             }
             TextButton(onClick = { onOpen("about") }) {
                 Text(stringResource(R.string.about_us) + " ←", color = p.accent)
