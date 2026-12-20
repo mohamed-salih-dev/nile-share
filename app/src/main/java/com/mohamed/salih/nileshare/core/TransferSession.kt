@@ -140,12 +140,23 @@ class TransferSession(private val ctx: Context) {
         error = null
         startListener()
         responder.start()
-        startHotspotHost()
-        // Best effort: on phones where the hotspot leaves Wi-Fi Direct usable,
-        // the sender can still find us without the code.
-        if (WifiDirect.missing(ctx).isEmpty()) {
-            wifi.start()
-            wifi.discover()
+        val canSearch = WifiDirect.missing(ctx).isEmpty()
+        if (canSearch) {
+            // Five seconds of the automatic path before the code appears. The
+            // phone cannot host a hotspot and be visible to Wi-Fi Direct at the
+            // same time on Android 11, so this order is what keeps it automatic.
+            phase = "discovering"
+            startDiscovery()
+            Thread {
+                try {
+                    Thread.sleep(5_000)
+                } catch (e: InterruptedException) {
+                    return@Thread
+                }
+                if (link == null && phase == "discovering") startHotspotHost()
+            }.also { it.isDaemon = true; it.start() }
+        } else {
+            startHotspotHost()
         }
     }
 

@@ -83,7 +83,7 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                         Text(
-                            if (session.isSending) "بيدور على الجهاز التاني…" else "مستني الجهاز التاني…",
+                            if (session.isSending) "بيدور على الجهاز التاني…" else "بيدور على جهاز قريب…",
                             style = MaterialTheme.typography.titleSmall,
                             color = p.accent
                         )
@@ -91,11 +91,15 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
                             if (session.isSending) {
                                 "سيب الجهاز التاني على شاشة الاستقبال وقريب منك، والاتصال هيتعمل لوحده."
                             } else {
-                                "سيب الشاشة دي مفتوحة — أول ما الجهاز التاني يبعت، الملفات هتوصلك لوحدها."
+                                "سيب الشاشة دي مفتوحة — لو ملقاش جهاز في ٥ ثواني هيظهر كود تمسحه من التليفون التاني."
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = p.textDim
                         )
+                        if (!session.isSending) {
+                            Spacer(Modifier.height(10.dp))
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
                         if (!session.p2pEnabled) {
                             Spacer(Modifier.height(6.dp))
                             Text(
@@ -137,7 +141,7 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
                         }
                     }
 
-                    ScanPane(
+                    if (session.isSending) ScanPane(
                         scanning = scanning,
                         ssid = ssidInput,
                         pass = passInput,
@@ -337,7 +341,11 @@ private fun HotspotProgress(session: TransferSession) {
             )
         }
         Spacer(Modifier.height(10.dp))
-        Text("مستني الجهاز التاني يدخل…", style = MaterialTheme.typography.bodySmall, color = p.accent2)
+        Text(
+            "ملقاش جهاز — امسح الكود ده من التليفون التاني.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = p.accent2
+        )
     } else if (session.hsRole == "host") {
         Text("بشغّل نقطة الاتصال…", style = MaterialTheme.typography.bodySmall, color = p.textDim)
     } else if (session.hsRole == "guest") {
