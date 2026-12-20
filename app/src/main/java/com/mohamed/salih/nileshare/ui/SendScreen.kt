@@ -52,10 +52,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun SendScreen(prefs: Prefs, onContinue: (List<Uri>) -> Unit) {
+fun SendScreen(prefs: Prefs, initialCat: String = "image", onContinue: (List<Uri>) -> Unit) {
     val ctx = LocalContext.current
     val p = LocalPalette.current
-    var cat by remember { mutableStateOf("image") }
+    var cat by remember { mutableStateOf(if (initialCat.isBlank()) "image" else initialCat) }
     var mode by remember { mutableIntStateOf(0) } // 0 = items of this type, 1 = folders
     var tick by remember { mutableIntStateOf(0) }
     var pickedUris by remember { mutableStateOf<List<Uri>>(emptyList()) }

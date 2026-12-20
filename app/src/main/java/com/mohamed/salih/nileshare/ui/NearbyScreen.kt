@@ -56,7 +56,13 @@ private fun human(bytes: Long): String = when {
 }
 
 @Composable
-fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Unit) {
+fun NearbyScreen(
+    session: TransferSession,
+    mode: String,
+    onChat: () -> Unit,
+    onDone: () -> Unit
+) {
+    val sending = mode == "send"
     val ctx = LocalContext.current
     val p = LocalPalette.current
     var tick by remember { mutableIntStateOf(0) }
@@ -64,14 +70,12 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
     var ssidInput by remember { mutableStateOf("") }
     var passInput by remember { mutableStateOf("") }
     var addressInput by remember { mutableStateOf("192.168.43.1") }
-    var countdown by remember { mutableIntStateOf(5) }
 
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         tick++
         session.beginAutomatic()
     }
     val missing = remember(tick) { WifiDirect.missing(ctx) }
-    var askedOnce by remember { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -81,20 +85,13 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Ask with the standard Android dialog the moment the screen needs it, so he
-    // taps سماح/رفض there instead of hunting for the permission in settings.
-    LaunchedEffect(missing) {
-        if (missing.isNotEmpty() && !askedOnce) {
-            askedOnce = true
-            permLauncher.launch(missing.toTypedArray())
-        }
-    }
+    // One card, one button. Nothing appears at all once the permission is held.
 
-    // Receive side shows its code immediately; send side starts searching on
-    // its own. Nobody picks a transport, nobody presses a button first.
+    // Two different screens, not one screen in two moods: send searches for the
+    // other phone, receive is the host and shows its code straight away.
     LaunchedEffect(Unit) {
         if (session.phase == "idle") {
-            if (session.isSending) session.beginSend() else session.beginReceive()
+            if (sending) session.beginSend() else session.beginReceive()
         }
     }
 
@@ -111,18 +108,13 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
         }
     }
 
-    val receiveSearching = !session.isSending &&
-        (session.phase == "idle" || session.phase == "discovering")
-    // The countdown lives here, on screen, so it is always visible and always
-    // ends with the code. Five seconds, counted in front of him.
-    LaunchedEffect(receiveSearching) {
-        if (!receiveSearching) return@LaunchedEffect
-        countdown = 5
-        while (countdown > 0) {
-            kotlinx.coroutines.delay(1000)
-            countdown -= 1
+    // Safety net: receive must never sit on a search screen. If it ever does,
+    // the code is forced up after two seconds.
+    LaunchedEffect(session.phase) {
+        if (!sending && (session.phase == "idle" || session.phase == "discovering")) {
+            kotlinx.coroutines.delay(2000)
+            session.showCode()
         }
-        session.showCode()
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -139,29 +131,17 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                         Text(
-                            when {
-                                session.isSending -> "بيدور على الجهاز التاني…"
-                                countdown > 0 -> "بيدور على جهاز قريب… ($countdown)"
-                                else -> "بجهّز الكود…"
-                            },
+                            "بيدور على الجهاز التاني…",
                             style = MaterialTheme.typography.titleSmall,
                             color = p.accent
                         )
                         Text(
-                            if (session.isSending) {
-                                "سيب الجهاز التاني على شاشة الاستقبال وقريب منك، والاتصال هيتعمل لوحده."
-                            } else if (countdown > 0) {
-                                "سيب الشاشة دي مفتوحة — بعد خمس ثواني هيظهر كود تمسحه من التليفون التاني."
-                            } else {
-                                "بجهّز كود الاتصال…"
-                            },
+                            "سيب الجهاز التاني على شاشة الاستقبال وقريب منك، والاتصال هيتعمل لوحده.",
                             style = MaterialTheme.typography.bodySmall,
                             color = p.textDim
                         )
-                        if (!session.isSending) {
-                            Spacer(Modifier.height(10.dp))
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                        }
+                        Spacer(Modifier.height(10.dp))
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                         if (!session.p2pEnabled) {
                             Spacer(Modifier.height(6.dp))
                             Text(
@@ -239,10 +219,6 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
                         }
                     }
 
-                    if (!session.isSending && countdown == 0 && session.phase != "hotspot") {
-                        LaunchedEffect(countdown) { session.showCode() }
-                    }
-
                     if (session.peers.isNotEmpty()) {
                         LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
                             items(session.peers) { peer ->
@@ -260,7 +236,7 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
                         }
                     }
 
-                    if (session.isSending) ScanPane(
+                    ScanPane(
                         scanning = scanning,
                         ssid = ssidInput,
                         pass = passInput,

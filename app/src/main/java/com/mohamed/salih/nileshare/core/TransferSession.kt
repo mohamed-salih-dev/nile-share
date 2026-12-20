@@ -164,15 +164,12 @@ class TransferSession(private val ctx: Context) {
         error = null
         startListener()
         responder.start()
-        val canSearch = WifiDirect.missing(ctx).isEmpty() && WifiDirect.wifiOn(ctx)
-        if (canSearch) {
-            // The screen counts five seconds visibly and then calls showCode().
-            // Keeping the timing in the UI means a stuck internal flag can never
-            // strand this screen on "searching" again.
-            phase = "discovering"
-            startDiscovery()
-        } else {
-            showCode()
+        // Receive means host: the code goes up straight away, and the listener
+        // stays open in case the other phone reaches us another way.
+        showCode()
+        if (WifiDirect.missing(ctx).isEmpty() && WifiDirect.wifiOn(ctx)) {
+            wifi.start()
+            wifi.discover()
         }
     }
 

@@ -56,17 +56,17 @@ data class AppPalette(
 )
 
 val DarkPalette = AppPalette(
-    bgTop = Color(0xFF050A20),
-    bgMid = Color(0xFF0A1338),
-    bgBottom = Color(0xFF03050E),
-    card = Color(0x22FFFFFF),
-    cardTop = Color(0x38FFFFFF),
-    cardBorder = Color(0x40FFFFFF),
-    text = Color(0xFFEEF2FF),
-    textDim = Color(0xFF9AA8CC),
-    accent = Color(0xFF7C5CFF),
-    accent2 = Color(0xFF22E6A4),
-    navBg = Color(0xE6050A20)
+    bgTop = Color(0xFF050B2E),
+    bgMid = Color(0xFF0A1C5C),
+    bgBottom = Color(0xFF01030F),
+    card = Color(0x1FFFFFFF),
+    cardTop = Color(0x33FFFFFF),
+    cardBorder = Color(0x4DD6E4FF),
+    text = Color(0xFFF2F6FF),
+    textDim = Color(0xFF9FB3D9),
+    accent = Color(0xFF3FA9FF),
+    accent2 = Color(0xFF35E36B),
+    navBg = Color(0xE6050B2E)
 )
 
 val LightPalette = AppPalette(

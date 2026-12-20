@@ -103,8 +103,68 @@ fun HomeScreen(
                 )
             }
         }
+        item { CategoryTiles(onOpen) }
         item { LastOp(last) }
         item { Spacer(Modifier.height(8.dp)) }
+    }
+}
+
+private data class TileSpec(
+    val label: String,
+    val target: String,
+    val color: Color,
+    val icon: Int
+)
+
+private val tiles = listOf(
+    TileSpec("إرسال الصور", "send:image", Color(0xFF8B3DFF), R.drawable.ic_photo),
+    TileSpec("إرسال الفيديوهات", "send:video", Color(0xFF22C55E), R.drawable.ic_video),
+    TileSpec("إرسال التطبيقات APK", "send:apk", Color(0xFFF97316), R.drawable.ic_apps),
+    TileSpec("إرسال المستندات", "send:docs", Color(0xFF2F6BFF), R.drawable.ic_text),
+    TileSpec("الملفات الصوتية", "send:audio", Color(0xFF14B8A6), R.drawable.ic_audio),
+    TileSpec("استقبال الملفات", "receive", Color(0xFF7C3AED), R.drawable.ic_folder),
+    TileSpec("مشاركة الروابط", "send:docs", Color(0xFF2563EB), R.drawable.ic_link),
+    TileSpec("مع الأصدقاء", "menu", Color(0xFF16A34A), R.drawable.ic_friends)
+)
+
+@Composable
+private fun CategoryTiles(onOpen: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        tiles.chunked(4).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { tile ->
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(tile.color, tile.color.copy(alpha = 0.55f))
+                                )
+                            )
+                            .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(22.dp))
+                            .clickable { onOpen(tile.target) }
+                            .padding(vertical = 14.dp, horizontal = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(
+                            painterResource(tile.icon),
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(26.dp)
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            tile.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 14.sp
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

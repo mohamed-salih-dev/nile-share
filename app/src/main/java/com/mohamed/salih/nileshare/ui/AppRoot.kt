@@ -61,6 +61,7 @@ fun AppRoot(
     var welcome by remember { mutableStateOf(!prefs.welcomeDone) }
     var tab by remember { mutableIntStateOf(0) }
     var route by remember { mutableStateOf("") }
+    var sendCat by remember { mutableStateOf("image") }
     var showBanner by remember { mutableStateOf(prefs.showBanner) }
     val device = remember { DeviceReader.read(ctx) }
     val session = remember { TransferSession(ctx) }
@@ -72,6 +73,8 @@ fun AppRoot(
 
     val title = when (route) {
         "send" -> stringResource(R.string.send_title)
+        "send-connect" -> stringResource(R.string.send_title)
+        "receive" -> stringResource(R.string.tile_receive)
         "nearby" -> "الأجهزة القريبة"
         "chat" -> stringResource(R.string.chat_title)
         "notif" -> stringResource(R.string.notif_title)
@@ -147,11 +150,21 @@ fun AppRoot(
                                 )
                         )
                         when {
-                            route == "send" -> SendScreen(prefs) { uris ->
+                            route == "send" -> SendScreen(prefs, initialCat = sendCat) { uris ->
                                 session.offerFiles(uris)
-                                route = "nearby"
+                                route = "send-connect"
                             }
-                            route == "nearby" -> NearbyScreen(session, onChat = { route = "chat" }) { route = "" }
+                            route == "send-connect" -> NearbyScreen(
+                                session = session,
+                                mode = "send",
+                                onChat = { route = "chat" }
+                            ) { route = "" }
+                            route == "receive" -> NearbyScreen(
+                                session = session,
+                                mode = "receive",
+                                onChat = { route = "chat" }
+                            ) { route = "" }
+                            route == "nearby" -> NearbyScreen(session, mode = "send", onChat = { route = "chat" }) { route = "" }
                             route == "chat" -> ChatScreen(session) { route = "" }
                             route == "notif" -> NotificationsScreen()
                             route == "receive" -> ReceiveScreen(prefs, incoming) {
@@ -186,7 +199,14 @@ fun AppRoot(
                                 prefs = prefs,
                                 device = device,
                                 onOpen = { target ->
-                                    if (target == "myfiles") tab = 1 else route = target
+                                    when {
+                                        target == "myfiles" -> tab = 1
+                                        target.startsWith("send:") -> {
+                                            sendCat = target.removePrefix("send:")
+                                            route = "send"
+                                        }
+                                        else -> route = target
+                                    }
                                 },
                                 onMenu = { route = "menu" },
                                 onBell = { route = "notif" },
@@ -196,7 +216,14 @@ fun AppRoot(
                                 prefs = prefs,
                                 device = device,
                                 onOpen = { target ->
-                                    if (target == "myfiles") tab = 1 else route = target
+                                    when {
+                                        target == "myfiles" -> tab = 1
+                                        target.startsWith("send:") -> {
+                                            sendCat = target.removePrefix("send:")
+                                            route = "send"
+                                        }
+                                        else -> route = target
+                                    }
                                 },
                                 onMenu = { route = "menu" },
                                 onBell = { route = "notif" },
