@@ -123,6 +123,8 @@
     <string name="myfiles_title">ملفاتي</string>
     <string name="myfiles_all">الكل</string>
     <string name="browser_root">الجذر</string>
+    <string name="view_grid">شبكة</string>
+    <string name="view_folders">مجلدات</string>
     <string name="browser_file_count">%1$d ملف</string>
     <string name="browser_scanning">بيدور في ملفات الجهاز…</string>
     <string name="myfiles_received">المستلمة</string>

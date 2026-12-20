@@ -56,6 +56,7 @@ fun SendScreen(prefs: Prefs, onContinue: (List<Uri>) -> Unit) {
     val ctx = LocalContext.current
     val p = LocalPalette.current
     var cat by remember { mutableStateOf("image") }
+    var mode by remember { mutableIntStateOf(0) } // 0 = items of this type, 1 = folders
     var tick by remember { mutableIntStateOf(0) }
     var pickedUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var pickedApps by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -83,6 +84,14 @@ fun SendScreen(prefs: Prefs, onContinue: (List<Uri>) -> Unit) {
         ContextCompat.checkSelfPermission(ctx, it) != PackageManager.PERMISSION_GRANTED
     }
 
+    val media: List<MediaItem> = remember(cat, tick) {
+        if (cat == "apk") emptyList() else when (cat) {
+            "image" -> MediaLibrary.photos(ctx)
+            "video" -> MediaLibrary.videos(ctx)
+            "audio" -> MediaLibrary.audio(ctx)
+            else -> MediaLibrary.documents(ctx)
+        }
+    }
     val apps: List<AppEntry> = remember(cat, tick) { if (cat == "apk") AppsRepo.installed(ctx) else emptyList() }
     val apks: List<MediaItem> = remember(cat, tick) { if (cat == "apk") MediaLibrary.apkFiles(ctx) else emptyList() }
     val total = pickedUris.size + pickedApps.size
@@ -177,15 +186,48 @@ fun SendScreen(prefs: Prefs, onContinue: (List<Uri>) -> Unit) {
                 }
             }
         } else {
-            FolderBrowser(
-                category = cat,
-                selected = pickedUris,
-                onToggle = { item ->
-                    pickedUris = if (pickedUris.contains(item.uri)) pickedUris - item.uri else pickedUris + item.uri
-                },
-                refreshKey = tick,
-                modifier = Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 8.dp)
-            )
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                NeonChip(stringResource(R.string.view_grid), mode == 0, { mode = 0 }, p.accent)
+                NeonChip(stringResource(R.string.view_folders), mode == 1, { mode = 1 }, categoryColor("docs"))
+            }
+            if (mode == 0) {
+                if (media.isEmpty() && missing.isEmpty()) {
+                    Text(
+                        stringResource(R.string.myfiles_no_files),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = p.textDim,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 74.dp),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(media, key = { it.uri.toString() }) { item ->
+                        val checked = pickedUris.contains(item.uri)
+                        MediaTile(item, checked) {
+                            pickedUris = if (checked) pickedUris - item.uri else pickedUris + item.uri
+                        }
+                    }
+                }
+            } else {
+                FolderBrowser(
+                    category = cat,
+                    selected = pickedUris,
+                    onToggle = { item ->
+                        pickedUris = if (pickedUris.contains(item.uri)) pickedUris - item.uri else pickedUris + item.uri
+                    },
+                    refreshKey = tick,
+                    modifier = Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            }
         }
 
         Column(

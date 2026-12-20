@@ -71,6 +71,7 @@ fun MyFilesScreen(prefs: Prefs, onSend: (List<Uri>) -> Unit) {
     val store = remember { FileStore(ctx) }
     var source by remember { mutableIntStateOf(0) } // 0 device, 1 received, 2 sent
     var cat by remember { mutableStateOf("image") }
+    var mode by remember { mutableIntStateOf(0) } // 0 = items of this type, 1 = folders
     var query by remember { mutableStateOf("") }
     var tick by remember { mutableIntStateOf(0) }
     var files by remember { mutableStateOf(store.list("in")) }
@@ -96,6 +97,14 @@ fun MyFilesScreen(prefs: Prefs, onSend: (List<Uri>) -> Unit) {
         ContextCompat.checkSelfPermission(ctx, it) != PackageManager.PERMISSION_GRANTED
     }
 
+    val media: List<MediaItem> = remember(cat, source, tick) {
+        if (source != 0 || cat == "apk") emptyList() else when (cat) {
+            "image" -> MediaLibrary.photos(ctx)
+            "video" -> MediaLibrary.videos(ctx)
+            "audio" -> MediaLibrary.audio(ctx)
+            else -> MediaLibrary.documents(ctx)
+        }
+    }
     val apps: List<AppEntry> = remember(cat, source) {
         if (source == 0 && cat == "apk") AppsRepo.installed(ctx) else emptyList()
     }
@@ -172,14 +181,39 @@ fun MyFilesScreen(prefs: Prefs, onSend: (List<Uri>) -> Unit) {
                         }
                     }
                 } else {
-                    FolderBrowser(
-                        category = cat,
-                        selected = emptyList(),
-                        onToggle = { },
-                        onOpenItem = { actionItem = it },
-                        refreshKey = tick,
-                        modifier = Modifier.weight(1f).fillMaxWidth()
-                    )
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        NeonChip(stringResource(R.string.view_grid), mode == 0, { mode = 0 }, p.accent)
+                        NeonChip(stringResource(R.string.view_folders), mode == 1, { mode = 1 }, categoryColor("docs"))
+                    }
+                    if (mode == 0) {
+                        if (media.isEmpty() && missing.isEmpty()) {
+                            Text(stringResource(R.string.myfiles_no_files), style = MaterialTheme.typography.bodySmall, color = p.textDim)
+                        }
+                        LazyVerticalGrid(
+                            columns = GridCells.Adaptive(minSize = 74.dp),
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            contentPadding = PaddingValues(bottom = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            items(media, key = { it.uri.toString() }) { item ->
+                                MediaTile(item, false) { actionItem = item }
+                            }
+                        }
+                    } else {
+                        FolderBrowser(
+                            category = cat,
+                            selected = emptyList(),
+                            onToggle = { },
+                            onOpenItem = { actionItem = it },
+                            refreshKey = tick,
+                            modifier = Modifier.weight(1f).fillMaxWidth()
+                        )
+                    }
                 }
             }
             1 -> {
