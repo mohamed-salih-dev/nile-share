@@ -171,7 +171,7 @@ class HotspotGuest(private val ctx: Context) {
         }
         callback = cb
         try {
-            manager.requestNetwork(request, cb, 30_000)
+            manager.requestNetwork(request, cb, 45_000)
         } catch (e: SecurityException) {
             onError("محتاج صلاحية الموقع عشان يتصل بالشبكة")
         } catch (e: Exception) {

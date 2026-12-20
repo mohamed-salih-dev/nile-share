@@ -43,6 +43,25 @@ object LanDiscovery {
         return out.distinct()
     }
 
+    /** "ip/prefix" for every IPv4 interface, so a screenshot shows the subnet. */
+    fun localNetworks(): List<String> = try {
+        Collections.list(NetworkInterface.getNetworkInterfaces())
+            .filter { it.isUp && !it.isLoopback }
+            .flatMap { nif ->
+                nif.interfaceAddresses.mapNotNull { ia ->
+                    val addr = ia.address
+                    if (addr is Inet4Address && !addr.isLoopbackAddress) {
+                        "${addr.hostAddress}/${ia.networkPrefixLength}"
+                    } else {
+                        null
+                    }
+                }
+            }
+            .distinct()
+    } catch (e: Exception) {
+        emptyList()
+    }
+
     /** Our own IPv4 addresses, best candidate first. */
     private fun myAddresses(): List<String> = try {
         Collections.list(NetworkInterface.getNetworkInterfaces())

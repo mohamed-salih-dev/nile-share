@@ -77,6 +77,9 @@ class TransferSession(private val ctx: Context) {
     var p2pEnabled by mutableStateOf(true)
         private set
 
+    /** Local addresses with prefix, shown in the details panel only. */
+    val localNetworks: String get() = LanDiscovery.localNetworks().joinToString(" · ").ifBlank { "—" }
+
     /** Last framework-level Wi-Fi Direct complaint. Kept for diagnosis only. */
     var lastDiagnostic by mutableStateOf<String?>(null)
         private set
@@ -161,7 +164,7 @@ class TransferSession(private val ctx: Context) {
         error = null
         startListener()
         responder.start()
-        val canSearch = WifiDirect.missing(ctx).isEmpty()
+        val canSearch = WifiDirect.missing(ctx).isEmpty() && WifiDirect.wifiOn(ctx)
         if (canSearch) {
             // Five seconds of the automatic path before the code appears. The
             // phone cannot host a hotspot and be visible to Wi-Fi Direct at the
@@ -428,7 +431,7 @@ class TransferSession(private val ctx: Context) {
         transport = Transport.HOTSPOT
         hsRole = "guest"
         phase = "hotspot"
-        hsNote = "بتصل بـ $ssid…"
+        hsNote = "أندرويد هيسألك مرة واحدة — دوس «اتصال» على شبكة $ssid"
         val guest = hotspotGuest ?: HotspotGuest(ctx).also { hotspotGuest = it }
         guest.join(
             ssid,
@@ -457,6 +460,31 @@ class TransferSession(private val ctx: Context) {
                 hsNote = null
             }
         )
+    }
+
+    /**
+     * Dial the host directly. This is the route that needs no discovery at all:
+     * he joins the hotspot from the phone's own Wi-Fi settings, then types the
+     * address shown on the other screen.
+     */
+    fun connectToAddress(ip: String) {
+        val host = ip.trim().ifBlank { "192.168.43.1" }
+        error = null
+        transport = Transport.HOTSPOT
+        hsRole = "guest"
+        phase = "hotspot"
+        hsIp = host
+        hsNote = "بتصل بـ $host…"
+        Thread {
+            try {
+                val socket = Socket()
+                socket.connect(InetSocketAddress(host, Hotspot.PORT), 15_000)
+                attach(socket)
+            } catch (e: Exception) {
+                error = "مش قادر أوصل على $host — اتأكد إنك متصل بشبكة الجهاز التاني"
+                hsNote = null
+            }
+        }.start()
     }
 
     fun stopHotspot() {

@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import android.content.Intent
+import android.os.Build
 import android.provider.Settings
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -62,6 +63,7 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
     var scanning by remember { mutableStateOf(false) }
     var ssidInput by remember { mutableStateOf("") }
     var passInput by remember { mutableStateOf("") }
+    var addressInput by remember { mutableStateOf("192.168.43.1") }
 
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         tick++
@@ -177,12 +179,29 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
                             Spacer(Modifier.height(10.dp))
                             Button(onClick = {
                                 safeLaunch({ }) {
-                                    ctx.startActivity(
-                                        Intent(Settings.ACTION_WIFI_SETTINGS)
-                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    )
+                                    // Android does not let an app switch the radio
+                                    // on; the panel is the closest allowed step.
+                                    val opened = if (Build.VERSION.SDK_INT >= 29) {
+                                        try {
+                                            ctx.startActivity(
+                                                Intent(Settings.Panel.ACTION_WIFI)
+                                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            )
+                                            true
+                                        } catch (e: Exception) {
+                                            false
+                                        }
+                                    } else {
+                                        false
+                                    }
+                                    if (!opened) {
+                                        ctx.startActivity(
+                                            Intent(Settings.ACTION_WIFI_SETTINGS)
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        )
+                                    }
                                 }
-                            }) { Text("افتح إعدادات الواي فاي") }
+                            }) { Text("شغّل الواي فاي") }
                         }
                     }
 
@@ -220,7 +239,10 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
                         onScanCancel = { scanning = false },
                         onSsid = { ssidInput = it },
                         onPass = { passInput = it },
-                        onJoin = { session.joinHotspot(ssidInput.trim(), passInput) }
+                        onJoin = { session.joinHotspot(ssidInput.trim(), passInput) },
+                        address = addressInput,
+                        onAddress = { addressInput = it },
+                        onConnectAddress = { session.connectToAddress(addressInput) }
                     )
                     Spacer(Modifier.height(16.dp))
                 }
@@ -339,10 +361,44 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
 }
 
 @Composable
+private fun ConnectionDetails(session: TransferSession) {
+    val p = LocalPalette.current
+    val ctx = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    TextButton(onClick = { open = !open }) {
+        Text(if (open) "إخفاء تفاصيل الاتصال" else "تفاصيل الاتصال", color = p.textDim)
+    }
+    if (open) {
+        GlassCard(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+            Text("عناوين الجهاز: ${session.localNetworks}", style = MaterialTheme.typography.labelSmall, color = p.textDim)
+            Text(
+                "الواي فاي: ${if (WifiDirect.wifiOn(ctx)) "مفتوح" else "مقفول"} · Wi-Fi Direct: ${if (session.p2pEnabled) "متاح" else "مقفول"}",
+                style = MaterialTheme.typography.labelSmall,
+                color = p.textDim
+            )
+            val diag = session.lastDiagnostic
+            Text(
+                "آخر محاولة بحث: ${diag ?: "مفيش أخطاء"}",
+                style = MaterialTheme.typography.labelSmall,
+                color = p.textDim
+            )
+            Text(
+                "لو الجهازين على شبكتين مختلفتين الأرقام دي مش هتتشابه، والبحث التلقائي مش هيلاقي حاجة.",
+                style = MaterialTheme.typography.labelSmall,
+                color = p.textDim
+            )
+        }
+    }
+}
+
+@Composable
 private fun ScanPane(
     scanning: Boolean,
     ssid: String,
     pass: String,
+    address: String,
+    onAddress: (String) -> Unit,
+    onConnectAddress: () -> Unit,
     onScan: () -> Unit,
     onScanResult: (String) -> Unit,
     onScanCancel: () -> Unit,
@@ -402,6 +458,26 @@ private fun ScanPane(
                     color = p.textDim
                 )
             }
+            Spacer(Modifier.height(14.dp))
+            HorizontalDivider(color = p.cardBorder)
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "أو لو دخلت الشبكة من إعدادات الواي فاي بنفسك: اكتب عنوان الجهاز اللي على الشاشة التانية.",
+                style = MaterialTheme.typography.bodySmall,
+                color = p.textDim
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = address,
+                onValueChange = onAddress,
+                label = { Text("عنوان الجهاز (مثال 192.168.43.1)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(8.dp))
+            Button(onClick = onConnectAddress, modifier = Modifier.fillMaxWidth()) {
+                Text("اتصل بالعنوان", color = androidx.compose.ui.graphics.Color.White)
+            }
         }
     }
 }
@@ -439,6 +515,12 @@ private fun HotspotProgress(session: TransferSession) {
             "ملقاش جهاز — امسح الكود ده من التليفون التاني.",
             style = MaterialTheme.typography.bodyMedium,
             color = p.accent2
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "على التليفون التاني: امسح الكود، وأندرويد هيسأله مرة واحدة يدخل على الشبكة — دوس «اتصال».",
+            style = MaterialTheme.typography.bodySmall,
+            color = p.textDim
         )
     } else if (session.hsRole == "host") {
         Text("بشغّل نقطة الاتصال…", style = MaterialTheme.typography.bodySmall, color = p.textDim)
