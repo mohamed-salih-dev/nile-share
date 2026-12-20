@@ -313,8 +313,9 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
             }
 
             else -> {
-                Text(session.error ?: "حصل خطأ", style = MaterialTheme.typography.bodyMedium, color = p.text)
-                TextButton(onClick = { session.reset() }) { Text("جرّب تاني") }
+                // The card at the top already carries the message; this branch
+                // only offers the way out, so nothing is printed twice.
+                TextButton(onClick = { session.retry() }) { Text("جرّب تاني") }
             }
         }
     }

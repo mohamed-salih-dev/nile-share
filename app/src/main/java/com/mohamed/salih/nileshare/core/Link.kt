@@ -29,6 +29,14 @@ class Link private constructor(private val socket: Socket) {
     @Volatile var paused = false
     @Volatile var cancelled = false
 
+    /** False once the peer or this end has closed the socket. */
+    val alive: Boolean
+        get() = try {
+            socket.isConnected && !socket.isClosed && !socket.isInputShutdown && !socket.isOutputShutdown
+        } catch (e: Exception) {
+            false
+        }
+
     companion object {
         fun host(port: Int, timeoutMs: Int = 120_000): Link {
             ServerSocket().use { server ->

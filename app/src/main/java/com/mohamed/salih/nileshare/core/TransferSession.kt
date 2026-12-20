@@ -165,7 +165,7 @@ class TransferSession(private val ctx: Context) {
      * local network — and connect to whichever answers.
      */
     fun beginSend() {
-        if (link != null) {
+        if (liveLink() != null) {
             if (sendUris.isNotEmpty()) startSending()
             return
         }
@@ -448,6 +448,14 @@ class TransferSession(private val ctx: Context) {
         error = null
     }
 
+    /** The link, but only if the socket is still usable. A dead one is dropped. */
+    private fun liveLink(): Link? {
+        val l = link ?: return null
+        if (l.alive) return l
+        link = null
+        return null
+    }
+
     private fun attach(l: Link) {
         link = l
         Thread {
@@ -460,10 +468,18 @@ class TransferSession(private val ctx: Context) {
                 startReading()
                 if (sendUris.isNotEmpty()) startSending()
             } catch (e: Exception) {
+                link = null
                 error = "الاتصال اتقطع: ${e.message ?: "خطأ"}"
                 phase = "error"
             }
         }.start()
+    }
+
+    /** Retry from the error screen: clean state, then search again. */
+    fun retry() {
+        val sending = sendUris.isNotEmpty()
+        reset()
+        if (sending) beginSend() else beginReceive()
     }
 
     fun sendChat(text: String) {
@@ -548,7 +564,9 @@ class TransferSession(private val ctx: Context) {
         bytesTotal = sendSizes.sum()
         bytesDone = 0
         receiving = false
-        if (link != null) {
+        // A socket left over from an earlier attempt can be closed while the
+        // field still points at it; never write into that.
+        if (liveLink() != null) {
             startSending()
         } else {
             beginSend()
@@ -556,7 +574,12 @@ class TransferSession(private val ctx: Context) {
     }
 
     private fun startSending() {
-        val l = link ?: return
+        val l = liveLink() ?: run {
+            // Nothing to write to yet: stay on the search screen instead of
+            // throwing a socket error at him.
+            if (error == null) error = "لسه متصلناش بجهاز"
+            return
+        }
         Thread {
             try {
                 synchronized(writeLock) { l.sendOffer(sendNames.zip(sendSizes) { n, s -> Offer(n, s) }) }
@@ -579,6 +602,7 @@ class TransferSession(private val ctx: Context) {
                 }
                 phase = "done"
             } catch (e: Exception) {
+                link = null
                 if (phase != "cancelled") {
                     error = "الإرسال وقف: ${e.message ?: "خطأ"}"
                     phase = "error"
@@ -614,16 +638,18 @@ class TransferSession(private val ctx: Context) {
                     lastReceived = "اتسلمت"
                 }
             } catch (e: Exception) {
+                link = null
                 if (phase != "cancelled") {
                     error = "الاستقبال وقف: ${e.message ?: "خطأ"}"
                     phase = "error"
                 }
             }
+            if (phase != "done" && phase != "offered" && phase != "receiving") link = null
         }.start()
     }
 
     fun accept() {
-        val l = link ?: return
+        val l = liveLink() ?: return
         try {
             synchronized(writeLock) { l.sendDecision(true) }
             phase = "receiving"
@@ -659,6 +685,13 @@ class TransferSession(private val ctx: Context) {
     }
 
     fun reset() {
+        try {
+            link?.close()
+        } catch (e: Exception) {
+            // ignore
+        }
+        link = null
+        decision = null
         prober.stop()
         responder.stop()
         try {
