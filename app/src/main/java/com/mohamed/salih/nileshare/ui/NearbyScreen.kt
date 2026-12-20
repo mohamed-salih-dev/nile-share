@@ -98,6 +98,19 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
         }
     }
 
+    // Returning from the permission dialog or from app settings continues the
+    // join on its own, so he never has to press the same thing twice. It fires
+    // once per resume, not in a loop.
+    var lastAutoJoin by remember { mutableIntStateOf(0) }
+    LaunchedEffect(tick) {
+        if (tick > 0 && tick != lastAutoJoin && missing.isEmpty() &&
+            session.hsRole == "guest" && session.phase == "hotspot" && ssidInput.isNotBlank()
+        ) {
+            lastAutoJoin = tick
+            session.joinHotspot(ssidInput.trim(), passInput)
+        }
+    }
+
     val receiveSearching = !session.isSending &&
         (session.phase == "idle" || session.phase == "discovering")
     // The countdown lives here, on screen, so it is always visible and always
@@ -275,6 +288,9 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
 
             "hotspot" -> {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    if (missing.isNotEmpty()) {
+                        PermissionGate(missing) { permLauncher.launch(missing.toTypedArray()) }
+                    }
                     HotspotProgress(session)
                     Spacer(Modifier.height(12.dp))
                     OutlinedButton(onClick = { session.stopHotspot(); session.reset() }) { Text("قفل نقطة الاتصال") }
@@ -381,6 +397,42 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
                 // only offers the way out, so nothing is printed twice.
                 TextButton(onClick = { session.retry() }) { Text("جرّب تاني") }
             }
+        }
+    }
+}
+
+@Composable
+private fun PermissionGate(missing: List<String>, onAsk: () -> Unit) {
+    val ctx = LocalContext.current
+    val p = LocalPalette.current
+    GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Text(
+            "أندرويد محتاج صلاحية الموقع عشان يتصل بشبكة الجهاز التاني. دوس «اسمح» وجرّب تاني.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = p.accent2
+        )
+        Spacer(Modifier.height(10.dp))
+        Button(onClick = onAsk, modifier = Modifier.fillMaxWidth()) {
+            Text("اسمح بالصلاحية", color = androidx.compose.ui.graphics.Color.White)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "لو مفيش نافذة بتظهر، معناها إنك رفضتها قبل كده مرتين — افتح إعدادات التطبيق وفعّلها من هناك.",
+            style = MaterialTheme.typography.bodySmall,
+            color = p.textDim
+        )
+        Spacer(Modifier.height(6.dp))
+        OutlinedButton(onClick = {
+            safeLaunch({ }) {
+                ctx.startActivity(
+                    Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.fromParts("package", ctx.packageName, null)
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+        }, modifier = Modifier.fillMaxWidth()) {
+            Text("افتح إعدادات التطبيق")
         }
     }
 }
