@@ -41,21 +41,33 @@ object Hotspot {
         emptyList()
     }
 
+    /** Interfaces that can never be the hotspot: cellular, tunnels, loopback. */
+    private fun isExcluded(name: String): Boolean {
+        val n = name.lowercase()
+        return n.startsWith("rmnet") || n.startsWith("ccmni") || n.startsWith("pdp") ||
+            n.startsWith("clat") || n.startsWith("tun") || n.startsWith("ppp") ||
+            n.startsWith("tap") || n.startsWith("ipsec") || n.startsWith("dummy") ||
+            n.startsWith("p2p") || n.startsWith("lo")
+    }
+
     /**
-     * The address the guest should dial. On a local-only hotspot the AP
-     * interface is usually ap0 / wlan1 / swlan0 and holds 192.168.43.1, but
-     * ROMs differ, so fall back to any 192.168/10./172. address that is not the
-     * phone's normal Wi-Fi one.
+     * The address the guest should dial. Only the hotspot's own interface will
+     * do: a carrier address (10.x on rmnet) is unreachable from the other phone,
+     * which is exactly the mistake that made the first code useless.
      */
     fun hostAddress(): String? {
-        val all = addresses()
-        val ap = all.firstOrNull { (name, _) ->
-            name.startsWith("ap") || name.startsWith("swlan") || name.startsWith("wlan1") || name.startsWith("softap")
+        val all = addresses().filterNot { isExcluded(it.first) }
+        val ap = all.firstOrNull { (name, ip) ->
+            (name.startsWith("ap") || name.startsWith("swlan") || name.startsWith("softap") ||
+                name.startsWith("wlan1") || name.startsWith("wlan2")) && ip.startsWith("192.168.")
         }
         if (ap != null) return ap.second
-        return all.firstOrNull { (_, ip) ->
-            ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172.")
-        }?.second
+        val apAny = all.firstOrNull { (name, _) ->
+            name.startsWith("ap") || name.startsWith("swlan") || name.startsWith("softap")
+        }
+        if (apAny != null) return apAny.second
+        // A local-only hotspot is always 192.168.x.x; anything else is not it.
+        return all.firstOrNull { (_, ip) -> ip.startsWith("192.168.") }?.second
     }
 
     fun supported(): Boolean = Build.VERSION.SDK_INT >= 26

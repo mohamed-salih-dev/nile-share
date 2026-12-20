@@ -89,10 +89,10 @@ fun NearbyScreen(
 
     // Two different screens, not one screen in two moods: send searches for the
     // other phone, receive is the host and shows its code straight away.
-    LaunchedEffect(Unit) {
-        if (session.phase == "idle") {
-            if (sending) session.beginSend() else session.beginReceive()
-        }
+    LaunchedEffect(mode) {
+        // Each route owns its flow, so switching routes can never inherit the
+        // other one's state.
+        if (sending) session.beginSend() else session.beginReceive()
     }
 
     // Returning from the permission dialog or from app settings continues the
@@ -245,9 +245,10 @@ fun NearbyScreen(
                             scanning = false
                             val parsed = parseQrPayload(text)
                             if (parsed != null) {
-                                ssidInput = parsed.first
-                                passInput = parsed.second
-                                session.joinHotspot(parsed.first, parsed.second)
+                                ssidInput = parsed.ssid
+                                passInput = parsed.pass
+                                addressInput = parsed.ip.ifBlank { addressInput }
+                                session.joinHotspot(parsed.ssid, parsed.pass, parsed.port)
                             }
                         },
                         onScanCancel = { scanning = false },
@@ -264,8 +265,10 @@ fun NearbyScreen(
 
             "hotspot" -> {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                    if (missing.isNotEmpty()) {
-                        PermissionGate(missing) { permLauncher.launch(missing.toTypedArray()) }
+                    if (missing.isNotEmpty() || session.needsPermission) {
+                        PermissionGate(missing.ifEmpty { WifiDirect.permissions().toList() }) {
+                            permLauncher.launch(missing.ifEmpty { WifiDirect.permissions().toList() }.toTypedArray())
+                        }
                     }
                     HotspotProgress(session)
                     Spacer(Modifier.height(12.dp))
@@ -548,13 +551,19 @@ private fun HotspotProgress(session: TransferSession) {
             Text("الشبكة: ${session.hsSsid}", style = MaterialTheme.typography.titleSmall, color = p.text)
             Text("كلمة السر: ${session.hsPass}", style = MaterialTheme.typography.bodyMedium, color = p.text)
             if (session.hsIp.isNotBlank()) {
-                Text("العنوان: ${session.hsIp}:${Hotspot.PORT}", style = MaterialTheme.typography.bodySmall, color = p.textDim)
+                Text("العنوان: ${session.hsIp}:${session.port}", style = MaterialTheme.typography.bodySmall, color = p.textDim)
             }
             Spacer(Modifier.height(12.dp))
+            if (session.hsIp.isBlank()) {
+                Text("بستنى عنوان الشبكة…", style = MaterialTheme.typography.bodySmall, color = p.accent)
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            } else {
             Text("امسح الكود من الجهاز التاني:", style = MaterialTheme.typography.bodySmall, color = p.textDim)
             Spacer(Modifier.height(8.dp))
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                QrImage(qrPayload(session.hsSsid, session.hsPass, session.hsIp), sizeDp = 260)
+                QrImage(qrPayload(session.hsSsid, session.hsPass, session.hsIp, session.port), sizeDp = 260)
+            }
             }
             Spacer(Modifier.height(10.dp))
             Text(

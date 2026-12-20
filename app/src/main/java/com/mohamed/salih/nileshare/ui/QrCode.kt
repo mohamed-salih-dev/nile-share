@@ -52,17 +52,22 @@ import java.util.concurrent.Executors
 /** What the host encodes into its QR code: everything the guest needs to join. */
 private const val PREFIX = "zshare://hotspot?"
 
-fun qrPayload(ssid: String, pass: String, ip: String): String =
+data class QrJoin(val ssid: String, val pass: String, val ip: String, val port: Int)
+
+fun qrPayload(ssid: String, pass: String, ip: String, port: Int): String =
     PREFIX + "ssid=" + java.net.URLEncoder.encode(ssid, "UTF-8") +
         "&pass=" + java.net.URLEncoder.encode(pass, "UTF-8") +
-        "&ip=" + java.net.URLEncoder.encode(ip, "UTF-8")
+        "&ip=" + java.net.URLEncoder.encode(ip, "UTF-8") +
+        "&port=" + port
 
-/** Returns ssid to passphrase, or null when the text is not ours. */
-fun parseQrPayload(text: String): Pair<String, String>? {
+/** Returns what the guest needs to join, or null when the text is not ours. */
+fun parseQrPayload(text: String): QrJoin? {
     val body = text.trim().removePrefix(PREFIX)
     if (!text.trim().startsWith(PREFIX)) return null
     var ssid = ""
     var pass = ""
+    var ip = ""
+    var port = 8988
     body.split('&').forEach { part ->
         val idx = part.indexOf('=')
         if (idx <= 0) return@forEach
@@ -71,9 +76,11 @@ fun parseQrPayload(text: String): Pair<String, String>? {
         when (key) {
             "ssid" -> ssid = value
             "pass" -> pass = value
+            "ip" -> ip = value
+            "port" -> port = value.toIntOrNull() ?: 8988
         }
     }
-    return if (ssid.isBlank()) null else ssid to pass
+    return if (ssid.isBlank()) null else QrJoin(ssid, pass, ip, port)
 }
 
 private fun qrBitmap(text: String, sizePx: Int): Bitmap? = try {

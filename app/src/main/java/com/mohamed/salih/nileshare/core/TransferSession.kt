@@ -94,7 +94,13 @@ class TransferSession(private val ctx: Context) {
         private set
     var hsIp by mutableStateOf("")
         private set
+    var port by mutableStateOf(Hotspot.PORT)
+        private set
     var hsNote by mutableStateOf<String?>(null)
+        private set
+
+    /** True when Android refused a step for lack of the location permission. */
+    var needsPermission by mutableStateOf(false)
         private set
 
     private val instanceId = java.util.UUID.randomUUID().toString()
@@ -161,6 +167,7 @@ class TransferSession(private val ctx: Context) {
      */
     fun beginReceive() {
         if (link != null) return
+        if (phase != "idle" || hsRole.isNotEmpty()) reset()
         error = null
         startListener()
         responder.start()
@@ -182,6 +189,8 @@ class TransferSession(private val ctx: Context) {
             if (sendUris.isNotEmpty()) startSending()
             return
         }
+        // A send screen must never inherit the receive side's hotspot state.
+        if (phase != "idle" || hsRole.isNotEmpty()) reset()
         error = null
         phase = "discovering"
         startListener()
@@ -222,15 +231,34 @@ class TransferSession(private val ctx: Context) {
      */
     private fun startListener() {
         if (listenThread?.isAlive == true) return
+        try {
+            listener?.close()
+        } catch (e: Exception) {
+            // ignore
+        }
+        listener = null
         listenThread = Thread {
             try {
-                val server = ServerSocket()
-                server.reuseAddress = true
-                server.bind(InetSocketAddress(Hotspot.PORT))
-                listener = server
+                var server: ServerSocket? = null
+                var chosen = Hotspot.PORT
+                for (candidate in Hotspot.PORT..(Hotspot.PORT + 10)) {
+                    try {
+                        val s = ServerSocket()
+                        s.reuseAddress = true
+                        s.bind(InetSocketAddress(candidate))
+                        server = s
+                        chosen = candidate
+                        break
+                    } catch (e: Exception) {
+                        // port busy, try the next one
+                    }
+                }
+                val bound = server ?: throw IllegalStateException("مفيش بورت فاضي")
+                port = chosen
+                listener = bound
                 while (true) {
                     val s = try {
-                        server.accept()
+                        bound.accept()
                     } catch (e: Exception) {
                         break
                     }
@@ -389,6 +417,7 @@ class TransferSession(private val ctx: Context) {
         host.onError = { msg ->
             error = msg
             hsNote = null
+            if (msg.contains("صلاحية")) needsPermission = true
         }
         host.start()
     }
@@ -408,15 +437,18 @@ class TransferSession(private val ctx: Context) {
                 }
                 tries++
             }
-            try {
-                val server = ServerSocket()
-                server.reuseAddress = true
-                server.bind(InetSocketAddress(Hotspot.PORT))
-                val socket = server.accept()
-                server.close()
-                attach(socket)
-            } catch (e: Exception) {
-                if (phase == "hotspot") error = "الاستقبال وقف: ${e.message ?: "خطأ"}"
+            // The shared listener accepts the other phone; here we only make
+            // sure the address shown in the code is the hotspot's own.
+            var waited = 0
+            while (hsIp.isBlank() && waited < 30_000) {
+                Hotspot.hostAddress()?.let { hsIp = it }
+                if (hsIp.isNotBlank()) break
+                try {
+                    Thread.sleep(500)
+                } catch (e: InterruptedException) {
+                    return@Thread
+                }
+                waited += 500
             }
         }.also {
             it.isDaemon = true
@@ -426,7 +458,8 @@ class TransferSession(private val ctx: Context) {
 
     // ---- hotspot: the other phone joins ----
 
-    fun joinHotspot(ssid: String, pass: String) {
+    fun joinHotspot(ssid: String, pass: String, portOverride: Int? = null) {
+        if (portOverride != null) port = portOverride
         error = null
         if (Build.VERSION.SDK_INT < 29) {
             error = "الاتصال بنقطة الاتصال محتاج أندرويد ١٠ أو أحدث"
@@ -455,7 +488,7 @@ class TransferSession(private val ctx: Context) {
                         } catch (e: Exception) {
                             // best effort
                         }
-                        socket.connect(InetSocketAddress(hostIp, Hotspot.PORT), 15_000)
+                        socket.connect(InetSocketAddress(hostIp, port), 15_000)
                         attach(socket)
                     } catch (e: Exception) {
                         error = "مش قادر أوصل للجهاز التاني: ${e.message ?: "خطأ"}"
@@ -486,7 +519,7 @@ class TransferSession(private val ctx: Context) {
         Thread {
             try {
                 val socket = Socket()
-                socket.connect(InetSocketAddress(host, Hotspot.PORT), 15_000)
+                socket.connect(InetSocketAddress(host, port), 15_000)
                 attach(socket)
             } catch (e: Exception) {
                 error = "مش قادر أوصل على $host — اتأكد إنك متصل بشبكة الجهاز التاني"
@@ -506,6 +539,7 @@ class TransferSession(private val ctx: Context) {
         hsSsid = ""
         hsPass = ""
         hsIp = ""
+        needsPermission = false
         if (phase == "hotspot") phase = "idle"
     }
 
