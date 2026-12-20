@@ -73,6 +73,7 @@ fun SendScreen(prefs: Prefs, onContinue: (List<Uri>) -> Unit) {
     }
 
     val cats = listOf(
+        "all" to R.string.myfiles_all,
         "image" to R.string.filter_images,
         "video" to R.string.filter_video,
         "audio" to R.string.filter_audio,
@@ -86,6 +87,8 @@ fun SendScreen(prefs: Prefs, onContinue: (List<Uri>) -> Unit) {
 
     val media: List<MediaItem> = remember(cat, tick) {
         if (cat == "apk") emptyList() else when (cat) {
+            "all" -> MediaLibrary.photos(ctx) + MediaLibrary.videos(ctx) +
+                MediaLibrary.audio(ctx) + MediaLibrary.documents(ctx) + MediaLibrary.apkFiles(ctx)
             "image" -> MediaLibrary.photos(ctx)
             "video" -> MediaLibrary.videos(ctx)
             "audio" -> MediaLibrary.audio(ctx)
