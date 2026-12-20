@@ -96,14 +96,6 @@ fun MyFilesScreen(prefs: Prefs, onSend: (List<Uri>) -> Unit) {
         ContextCompat.checkSelfPermission(ctx, it) != PackageManager.PERMISSION_GRANTED
     }
 
-    val media: List<MediaItem> = remember(cat, source, tick, query) {
-        if (source != 0 || cat == "apk") emptyList() else when (cat) {
-            "image" -> MediaLibrary.photos(ctx)
-            "video" -> MediaLibrary.videos(ctx)
-            "audio" -> MediaLibrary.audio(ctx)
-            else -> MediaLibrary.documents(ctx)
-        }
-    }
     val apps: List<AppEntry> = remember(cat, source) {
         if (source == 0 && cat == "apk") AppsRepo.installed(ctx) else emptyList()
     }
@@ -151,22 +143,22 @@ fun MyFilesScreen(prefs: Prefs, onSend: (List<Uri>) -> Unit) {
                     }
                     Spacer(Modifier.height(8.dp))
                 }
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 74.dp),
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = PaddingValues(bottom = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        TextButton(onClick = {
-                            launchError = null
-                            safeLaunch({ launchError = it }) { filePicker.launch(arrayOf("*/*")) }
-                        }) {
-                            Text(stringResource(R.string.myfiles_pick_file))
-                        }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = {
+                        launchError = null
+                        safeLaunch({ launchError = it }) { filePicker.launch(arrayOf("*/*")) }
+                    }) {
+                        Text(stringResource(R.string.myfiles_pick_file))
                     }
-                    if (cat == "apk") {
+                }
+                if (cat == "apk") {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 74.dp),
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentPadding = PaddingValues(bottom = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                         items(apps, key = { it.pkg }) { app ->
                             AppTile(app, false) { actionApp = app }
                         }
@@ -178,15 +170,16 @@ fun MyFilesScreen(prefs: Prefs, onSend: (List<Uri>) -> Unit) {
                                 Text(stringResource(R.string.myfiles_apk_hint), style = MaterialTheme.typography.bodySmall, color = p.textDim)
                             }
                         }
-                    } else if (media.isEmpty() && missing.isEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            Text(stringResource(R.string.myfiles_no_files), style = MaterialTheme.typography.bodySmall, color = p.textDim)
-                        }
-                    } else {
-                        items(media, key = { it.uri.toString() }) { item ->
-                            MediaTile(item, false) { actionItem = item }
-                        }
                     }
+                } else {
+                    FolderBrowser(
+                        category = cat,
+                        selected = emptyList(),
+                        onToggle = { },
+                        onOpenItem = { actionItem = it },
+                        refreshKey = tick,
+                        modifier = Modifier.weight(1f).fillMaxWidth()
+                    )
                 }
             }
             1 -> {

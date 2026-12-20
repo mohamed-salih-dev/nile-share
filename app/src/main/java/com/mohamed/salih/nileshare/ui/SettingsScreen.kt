@@ -24,6 +24,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -32,10 +33,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.RequestConfiguration
 import com.mohamed.salih.nileshare.BuildConfig
@@ -63,7 +67,7 @@ private fun Section(title: String, content: @Composable () -> Unit) {
         style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.Bold,
         color = p.accent,
-        modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)
+        modifier = Modifier.padding(top = 18.dp, bottom = 8.dp)
     )
     GlassCard(Modifier.fillMaxWidth()) { content() }
 }
@@ -96,6 +100,14 @@ fun SettingsScreen(
     var rating by remember { mutableStateOf(prefs.maxAdRating) }
     var encrypt by remember { mutableStateOf(prefs.encryptByDefault) }
     var tick by remember { mutableIntStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) tick++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     var launchError by remember { mutableStateOf<String?>(null) }
 
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { tick++ }
@@ -224,10 +236,9 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = p.textDim
             )
-            val err = folderError ?: launchError
-            if (err != null) {
+            if ((folderError ?: launchError) != null) {
                 Text(
-                    stringResource(R.string.launch_failed) + " (" + err + ")",
+                    stringResource(R.string.save_target_system_unavailable),
                     style = MaterialTheme.typography.bodySmall,
                     color = p.accent2
                 )
@@ -236,8 +247,13 @@ fun SettingsScreen(
 
         Section("الصلاحيات") {
             permGroups.forEach { (label, perms) ->
-                val granted = perms.all {
-                    ContextCompat.checkSelfPermission(ctx, it) == PackageManager.PERMISSION_GRANTED
+                val granted = remember(tick, perms) {
+                    val direct = perms.all {
+                        ContextCompat.checkSelfPermission(ctx, it) == PackageManager.PERMISSION_GRANTED
+                    }
+                    val storageFallback = Build.VERSION.SDK_INT < 33 &&
+                        ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+                    direct || storageFallback
                 }
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(label, style = MaterialTheme.typography.bodyMedium, color = p.text, modifier = Modifier.weight(1f))

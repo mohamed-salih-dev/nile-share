@@ -83,7 +83,8 @@ class MainActivity : ComponentActivity() {
             }
             folderLauncher.launch(intent)
         } catch (e: Exception) {
-            folderError.value = e.javaClass.simpleName + ": " + (e.message ?: "")
+            // the ROM may have no DocumentsUI at all; keep a marker, never the raw exception
+            folderError.value = "unavailable"
         }
     }
 

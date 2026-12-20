@@ -164,4 +164,5 @@
     <string name="save_target_system">System folder…</string>
     <string name="save_target_system_desc">System picker — not present on every device</string>
     <string name="saved_to">Saved to %1$s</string>
+    <string name="save_target_system_unavailable">Not available on your device — the app saves to the three locations above.</string>
 </resources>

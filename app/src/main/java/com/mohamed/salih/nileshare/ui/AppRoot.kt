@@ -100,7 +100,7 @@ fun AppRoot(
                                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = palette.text)
                                     }
                                 },
-                                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+                                colors = TopAppBarDefaults.topAppBarColors(containerColor = palette.bgTop)
                             )
                         }
                     },

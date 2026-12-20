@@ -122,6 +122,9 @@
     <string name="send_selected">المختار: %1$d ملف</string>
     <string name="myfiles_title">ملفاتي</string>
     <string name="myfiles_all">الكل</string>
+    <string name="browser_root">الجذر</string>
+    <string name="browser_file_count">%1$d ملف</string>
+    <string name="browser_scanning">بيدور في ملفات الجهاز…</string>
     <string name="myfiles_received">المستلمة</string>
     <string name="myfiles_sent">المرسلة</string>
     <string name="myfiles_empty">مفيش ملفات هنا لسه</string>
@@ -164,4 +167,5 @@
     <string name="save_target_system">مجلد من النظام…</string>
     <string name="save_target_system_desc">منتقي النظام — مش موجود على كل الأجهزة</string>
     <string name="saved_to">اتحفظ في %1$s</string>
+    <string name="save_target_system_unavailable">مش متاح على جهازك — التطبيق بيحفظ في الأماكن التلاتة اللي فوق.</string>
 </resources>
