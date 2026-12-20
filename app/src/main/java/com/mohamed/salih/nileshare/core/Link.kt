@@ -1,6 +1,7 @@
 package com.mohamed.salih.nileshare.core
 
 import android.content.Context
+import android.net.Network
 import android.net.Uri
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
@@ -42,6 +43,23 @@ class Link private constructor(private val socket: Socket) {
 
         fun join(host: String, port: Int, timeoutMs: Int = 20_000): Link {
             val s = Socket()
+            s.connect(InetSocketAddress(host, port), timeoutMs)
+            s.tcpNoDelay = true
+            return Link(s)
+        }
+
+        /**
+         * Dial over one specific network. On a hotspot the phone's default
+         * route is still mobile data, so the socket has to be bound to the
+         * hotspot network or the connection goes out the wrong door.
+         */
+        fun joinOn(network: Network, host: String, port: Int, timeoutMs: Int = 20_000): Link {
+            val s = Socket()
+            try {
+                network.bindSocket(s)
+            } catch (e: Exception) {
+                // best effort: the address is usually reachable anyway
+            }
             s.connect(InetSocketAddress(host, port), timeoutMs)
             s.tcpNoDelay = true
             return Link(s)

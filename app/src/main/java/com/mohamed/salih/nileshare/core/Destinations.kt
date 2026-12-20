@@ -70,21 +70,15 @@ object Destinations {
     fun ensureFolder(ctx: Context, c: DestCollection, sub: String): Boolean {
         if (Build.VERSION.SDK_INT < 29) return false
         if (sub.isBlank()) return true
+        clearLegacyMarker(ctx, c, sub)
         if (subFolders(ctx, c).contains(sub)) return true
-        val rel = pathOf(c, sub)
-        val (uri, mime) = when (c.base) {
-            "Pictures", "DCIM" -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI to "image/png"
-            "Movies" -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI to "video/mp4"
-            "Music" -> MediaStore.Audio.Media.EXTERNAL_CONTENT_URI to "audio/mpeg"
-            else -> MediaStore.Files.getContentUri("external") to "application/octet-stream"
-        }
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, MARKER)
-            put(MediaStore.MediaColumns.MIME_TYPE, mime)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, rel)
+            put(MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, pathOf(c, sub))
         }
         return try {
-            val row = ctx.contentResolver.insert(uri, values) ?: return false
+            val row = ctx.contentResolver.insert(MediaStore.Files.getContentUri("external"), values) ?: return false
             ctx.contentResolver.openOutputStream(row)?.use { it.flush() } ?: return false
             true
         } catch (e: Exception) {
@@ -92,7 +86,40 @@ object Destinations {
         }
     }
 
-    private const val MARKER = ".nomedia"
+    /**
+     * Older builds dropped a ".nomedia" into the chosen folder. In Pictures or
+     * DCIM that hides every photo the user receives from the gallery, so remove
+     * our own zero-byte marker when we find one in the destination.
+     */
+    private fun clearLegacyMarker(ctx: Context, c: DestCollection, sub: String) {
+        try {
+            val rel = pathOf(c, sub).trimEnd('/') + "/"
+            val uri = MediaStore.Files.getContentUri("external")
+            ctx.contentResolver.query(
+                uri,
+                arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.SIZE),
+                "${MediaStore.MediaColumns.RELATIVE_PATH}=? AND ${MediaStore.MediaColumns.DISPLAY_NAME}=?",
+                arrayOf(rel, ".nomedia"),
+                null
+            )?.use { cur ->
+                while (cur.moveToNext()) {
+                    if (cur.getLong(1) <= 0L) {
+                        val row = android.content.ContentUris.withAppendedId(uri, cur.getLong(0))
+                        try { ctx.contentResolver.delete(row, null, null) } catch (e: Exception) { }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            // best effort
+        }
+    }
+
+    /**
+     * A zero-byte dotfile. Creating it is what makes MediaStore materialise the
+     * directory, but unlike ".nomedia" it does not hide the folder's real files
+     * from the gallery, and being a dotfile it never shows up as a stray item.
+     */
+    private const val MARKER = ".zoharyshare"
 
     private fun collectionUri(c: DestCollection, mime: String): Uri {
         val m = mime.lowercase()

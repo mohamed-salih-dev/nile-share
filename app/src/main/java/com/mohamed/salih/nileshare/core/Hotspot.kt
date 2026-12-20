@@ -1,0 +1,200 @@
+package com.mohamed.salih.nileshare.core
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.net.wifi.WifiManager
+import android.net.wifi.WifiNetworkSpecifier
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import androidx.annotation.RequiresApi
+import java.net.Inet4Address
+import java.net.NetworkInterface
+import java.util.Collections
+
+/**
+ * Portable-hotspot transport, the fast and predictable alternative to Wi-Fi
+ * Direct discovery. One phone opens a local-only hotspot (no internet, so it
+ * does not touch the mobile data), the other joins it, and the same TCP [Link]
+ * runs over that private network.
+ */
+object Hotspot {
+
+    /** Same port Wi-Fi Direct uses, so one firewall rule covers both. */
+    const val PORT = WifiDirect.PORT
+
+    /** Every IPv4 the phone currently has, with the interface that owns it. */
+    fun addresses(): List<Pair<String, String>> = try {
+        Collections.list(NetworkInterface.getNetworkInterfaces())
+            .filter { it.isUp && !it.isLoopback }
+            .flatMap { nif ->
+                Collections.list(nif.inetAddresses)
+                    .filterIsInstance<Inet4Address>()
+                    .filter { !it.isLoopbackAddress }
+                    .map { nif.name to (it.hostAddress ?: "") }
+            }
+            .filter { it.second.isNotBlank() }
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    /**
+     * The address the guest should dial. On a local-only hotspot the AP
+     * interface is usually ap0 / wlan1 / swlan0 and holds 192.168.43.1, but
+     * ROMs differ, so fall back to any 192.168/10./172. address that is not the
+     * phone's normal Wi-Fi one.
+     */
+    fun hostAddress(): String? {
+        val all = addresses()
+        val ap = all.firstOrNull { (name, _) ->
+            name.startsWith("ap") || name.startsWith("swlan") || name.startsWith("wlan1") || name.startsWith("softap")
+        }
+        if (ap != null) return ap.second
+        return all.firstOrNull { (_, ip) ->
+            ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172.")
+        }?.second
+    }
+
+    fun supported(): Boolean = Build.VERSION.SDK_INT >= 26
+}
+
+/** One phone opens the hotspot and waits for the other one to dial in. */
+class HotspotHost(private val ctx: Context) {
+
+    private val wifi = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+    private var reservation: WifiManager.LocalOnlyHotspotReservation? = null
+
+    var ssid: String = ""
+        private set
+    var pass: String = ""
+        private set
+
+    var onReady: ((String, String) -> Unit)? = null
+    var onError: ((String) -> Unit)? = null
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    fun start() {
+        val w = wifi ?: run {
+            onError?.invoke("الجهاز مش بيدعم نقطة اتصال")
+            return
+        }
+        if (reservation != null) {
+            onReady?.invoke(ssid, pass)
+            return
+        }
+        try {
+            w.startLocalOnlyHotspot(object : WifiManager.LocalOnlyHotspotCallback() {
+                override fun onStarted(r: WifiManager.LocalOnlyHotspotReservation) {
+                    reservation = r
+                    @Suppress("DEPRECATION")
+                    val cfg = r.wifiConfiguration
+                    ssid = cfg?.SSID ?: ""
+                    pass = cfg?.preSharedKey ?: ""
+                    onReady?.invoke(ssid, pass)
+                }
+
+                override fun onStopped() {
+                    reservation = null
+                }
+
+                override fun onFailed(reason: Int) {
+                    onError?.invoke(reasonText(reason))
+                }
+            }, Handler(Looper.getMainLooper()))
+        } catch (e: SecurityException) {
+            onError?.invoke("محتاج صلاحية الموقع (وعلى أندرويد ١٣ صلاحية الأجهزة القريبة) عشان يشغّل نقطة الاتصال")
+        } catch (e: Exception) {
+            onError?.invoke("مش قادر أشغّل نقطة الاتصال: ${e.message ?: "خطأ"}")
+        }
+    }
+
+    fun stop() {
+        try {
+            reservation?.close()
+        } catch (e: Exception) {
+            // ignore
+        }
+        reservation = null
+    }
+
+    private fun reasonText(reason: Int): String = when (reason) {
+        WifiManager.LocalOnlyHotspotCallback.ERROR_NO_CHANNEL -> "مفيش قناة واي فاي فاضية — اقفل الواي فاي وجرّب تاني"
+        WifiManager.LocalOnlyHotspotCallback.ERROR_INCOMPATIBLE_MODE -> "الواي فاي في وضع مش متوافق — اقفل الواي فاي وجرّب تاني"
+        WifiManager.LocalOnlyHotspotCallback.ERROR_TETHERING_DISALLOWED -> "الجهاز أو الروم مانع تشغيل نقطة الاتصال"
+        else -> "نقطة الاتصال ما اشتغلتش (كود $reason)"
+    }
+}
+
+/** The other phone: joins the hotspot by name and password, then dials the host. */
+class HotspotGuest(private val ctx: Context) {
+
+    private val cm = ctx.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+    private var callback: ConnectivityManager.NetworkCallback? = null
+    private var network: Network? = null
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    fun join(ssid: String, pass: String, onJoined: (Network, String) -> Unit, onError: (String) -> Unit) {
+        val manager = cm ?: run {
+            onError("مش قادر أستخدم شبكة الجهاز")
+            return
+        }
+        if (ssid.isBlank()) {
+            onError("اسم الشبكة فاضي")
+            return
+        }
+        stop()
+        val spec = WifiNetworkSpecifier.Builder().setSsid(ssid).apply {
+            if (pass.isNotBlank()) setWpa2Passphrase(pass)
+        }.build()
+        val request = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .setNetworkSpecifier(spec)
+            .build()
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(n: Network) {
+                network = n
+                val host = hostAddress(n)
+                if (host != null) onJoined(n, host) else onError("اتصلت بالشبكة بس مش لاقي عنوان الجهاز التاني")
+            }
+
+            override fun onUnavailable() {
+                onError("مقدرتش أتصل بالشبكة — اتأكد إن الجهاز التاني لسه شغال نقطة اتصال وإن الاسم وكلمة السر صح")
+            }
+
+            override fun onLost(n: Network) {
+                if (network == n) network = null
+            }
+        }
+        callback = cb
+        try {
+            manager.requestNetwork(request, cb, 30_000)
+        } catch (e: SecurityException) {
+            onError("محتاج صلاحية الموقع عشان يتصل بالشبكة")
+        } catch (e: Exception) {
+            onError("مش قادر أطلب الشبكة: ${e.message ?: "خطأ"}")
+        }
+    }
+
+    private fun hostAddress(n: Network): String? = try {
+        val lp = cm?.getLinkProperties(n)
+        val gateway = lp?.routes?.firstOrNull { it.isDefaultRoute }?.gateway?.hostAddress
+        val dhcp = lp?.dhcpServerAddress?.hostAddress
+        gateway ?: dhcp
+    } catch (e: Exception) {
+        null
+    }
+
+    fun stop() {
+        try {
+            callback?.let { cm?.unregisterNetworkCallback(it) }
+        } catch (e: Exception) {
+            // ignore
+        }
+        callback = null
+        network = null
+    }
+}

@@ -42,6 +42,7 @@ class WifiDirect(private val ctx: Context) {
     var onConnection: ((WifiP2pInfo?) -> Unit)? = null
     var onThisDevice: ((String) -> Unit)? = null
     var onError: ((String) -> Unit)? = null
+    var onState: ((Boolean) -> Unit)? = null
 
     companion object {
         const val PORT = 8988
@@ -57,6 +58,33 @@ class WifiDirect(private val ctx: Context) {
             permissions().filter {
                 ContextCompat.checkSelfPermission(ctx, it) != PackageManager.PERMISSION_GRANTED
             }
+
+        /**
+         * Android only reports Wi-Fi Direct peers while system location is on,
+         * even when the permission is granted. Without this the scan "succeeds"
+         * and simply never lists anything, which looks like a broken app.
+         */
+        fun locationOn(ctx: Context): Boolean = try {
+            val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as? android.location.LocationManager
+            if (Build.VERSION.SDK_INT >= 28) {
+                lm?.isLocationEnabled ?: true
+            } else {
+                android.provider.Settings.Secure.getInt(
+                    ctx.contentResolver,
+                    android.provider.Settings.Secure.LOCATION_MODE,
+                    android.provider.Settings.Secure.LOCATION_MODE_OFF
+                ) != android.provider.Settings.Secure.LOCATION_MODE_OFF
+            }
+        } catch (e: Exception) {
+            true
+        }
+
+        fun wifiOn(ctx: Context): Boolean = try {
+            val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager
+            wm?.isWifiEnabled ?: true
+        } catch (e: Exception) {
+            true
+        }
     }
 
     fun available(): Boolean = manager != null
@@ -77,6 +105,14 @@ class WifiDirect(private val ctx: Context) {
                 override fun onReceive(context: Context, intent: Intent) {
                     when (intent.action) {
                         WifiP2pManager.WIFI_P2P_PEERS_CHANGED_ACTION -> requestPeers()
+                        WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION -> {
+                            val enabled = intent.getIntExtra(
+                                WifiP2pManager.EXTRA_WIFI_STATE,
+                                WifiP2pManager.WIFI_P2P_STATE_DISABLED
+                            ) == WifiP2pManager.WIFI_P2P_STATE_ENABLED
+                            onState?.invoke(enabled)
+                            if (!enabled) onError?.invoke("Wi-Fi Direct مقفول على الجهاز — افتح الواي فاي وجرّب تاني")
+                        }
                         WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION -> requestConnectionInfo()
                         WifiP2pManager.WIFI_P2P_THIS_DEVICE_CHANGED_ACTION -> {
                             @Suppress("DEPRECATION")
@@ -87,6 +123,7 @@ class WifiDirect(private val ctx: Context) {
                 }
             }
             val filter = IntentFilter().apply {
+                addAction(WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION)
                 addAction(WifiP2pManager.WIFI_P2P_PEERS_CHANGED_ACTION)
                 addAction(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION)
                 addAction(WifiP2pManager.WIFI_P2P_THIS_DEVICE_CHANGED_ACTION)
@@ -98,18 +135,38 @@ class WifiDirect(private val ctx: Context) {
 
     @SuppressLint("MissingPermission")
     fun discover() {
-        val m = manager ?: return
-        val c = channel ?: return
-        if (missing(ctx).isNotEmpty()) {
-            onError?.invoke("محتاج صلاحية الأجهزة القريبة عشان يلاقي الأجهزة")
+        val m = manager ?: run {
+            onError?.invoke("الجهاز مش بيدعم Wi-Fi Direct")
             return
         }
-        m.discoverPeers(c, object : WifiP2pManager.ActionListener {
-            override fun onSuccess() = Unit
-            override fun onFailure(reason: Int) {
-                onError?.invoke(reasonText(reason))
-            }
-        })
+        val c = channel ?: run {
+            onError?.invoke("Wi-Fi Direct مش جاهز — اقفل الشاشة وافتحها تاني")
+            return
+        }
+        if (missing(ctx).isNotEmpty()) {
+            onError?.invoke("محتاج صلاحية «الأجهزة القريبة» (وعلى أندرويد ١٢ وتحت صلاحية الموقع) عشان يلاقي الأجهزة")
+            return
+        }
+        if (!locationOn(ctx)) {
+            onError?.invoke("فعّل الموقع من إعدادات الجهاز — أندرويد مش بيعرض أجهزة Wi-Fi Direct والموقع مقفول")
+            return
+        }
+        if (!wifiOn(ctx)) {
+            onError?.invoke("الواي فاي مقفول — افتحه وجرّب تاني")
+            return
+        }
+        try {
+            m.discoverPeers(c, object : WifiP2pManager.ActionListener {
+                override fun onSuccess() = Unit
+                override fun onFailure(reason: Int) {
+                    onError?.invoke(reasonText(reason))
+                }
+            })
+        } catch (e: SecurityException) {
+            onError?.invoke("محتاج صلاحية «الأجهزة القريبة»")
+        } catch (e: Exception) {
+            onError?.invoke("البحث فشل: ${e.message ?: "خطأ غير معروف"}")
+        }
     }
 
     fun stopDiscover() {
@@ -193,9 +250,9 @@ class WifiDirect(private val ctx: Context) {
     }
 
     private fun reasonText(reason: Int): String = when (reason) {
-        WifiP2pManager.P2P_UNSUPPORTED -> "الجهاز مش بيدعم Wi-Fi Direct"
-        WifiP2pManager.BUSY -> "الواي فاي مشغول، جرّب تاني"
-        WifiP2pManager.ERROR -> "حصل خطأ في Wi-Fi Direct"
-        else -> "فشل الاتصال"
+        WifiP2pManager.P2P_UNSUPPORTED -> "الجهاز أو الروم مش بيدعم Wi-Fi Direct"
+        WifiP2pManager.BUSY -> "الواي فاي مشغول، جرّب تاني بعد لحظة"
+        WifiP2pManager.ERROR -> "خطأ داخلي في Wi-Fi Direct (كود $reason)"
+        else -> "فشل الاتصال (كود $reason)"
     }
 }
