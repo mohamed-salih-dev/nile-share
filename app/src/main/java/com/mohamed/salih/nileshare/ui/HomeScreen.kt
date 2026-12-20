@@ -34,6 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import kotlin.math.sqrt
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -282,6 +284,48 @@ private fun SendHero(onOpen: (String) -> Unit) {
         Canvas(Modifier.fillMaxSize()) {
             val c = Offset(size.width / 2f, size.height / 2f)
             val r = size.minDimension * 0.30f
+            val globe = r * 2.05f
+
+            // Glowing wireframe globe: the reference's artwork, drawn as vectors.
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(p.accent.copy(alpha = 0.22f), Color.Transparent),
+                    center = c,
+                    radius = globe * 1.25f
+                ),
+                radius = globe * 1.25f,
+                center = c
+            )
+            drawCircle(
+                color = p.accent.copy(alpha = 0.55f),
+                radius = globe,
+                center = c,
+                style = Stroke(width = 2f)
+            )
+            drawCircle(
+                color = p.accent2.copy(alpha = 0.30f),
+                radius = globe * 1.02f,
+                center = c,
+                style = Stroke(width = 1f)
+            )
+            listOf(-0.72f, -0.45f, -0.18f, 0.18f, 0.45f, 0.72f).forEach { k ->
+                val y = globe * k
+                val half = sqrt((globe * globe - y * y).coerceAtLeast(0f))
+                drawOval(
+                    color = p.accent.copy(alpha = 0.22f),
+                    topLeft = Offset(c.x - half, c.y + y - 1.5f),
+                    size = Size(half * 2f, 3f),
+                    style = Stroke(width = 1.2f)
+                )
+            }
+            listOf(0.22f, 0.48f, 0.74f, 1f).forEach { w ->
+                drawOval(
+                    color = p.accent.copy(alpha = 0.20f),
+                    topLeft = Offset(c.x - globe * w, c.y - globe),
+                    size = Size(globe * 2f * w, globe * 2f),
+                    style = Stroke(width = 1.2f)
+                )
+            }
             drawCircle(
                 brush = Brush.radialGradient(
                     listOf(p.accent.copy(alpha = 0.30f), Color.Transparent),
