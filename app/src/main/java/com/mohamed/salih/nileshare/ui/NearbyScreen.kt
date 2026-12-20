@@ -76,6 +76,7 @@ fun NearbyScreen(
         session.beginAutomatic()
     }
     val missing = remember(tick) { WifiDirect.missing(ctx) }
+    val locationOn = remember(tick) { WifiDirect.locationOn(ctx) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -99,12 +100,18 @@ fun NearbyScreen(
     // join on its own, so he never has to press the same thing twice. It fires
     // once per resume, not in a loop.
     var lastAutoJoin by remember { mutableIntStateOf(0) }
-    LaunchedEffect(tick) {
-        if (tick > 0 && tick != lastAutoJoin && missing.isEmpty() &&
-            session.hsRole == "guest" && session.phase == "hotspot" && ssidInput.isNotBlank()
-        ) {
+    LaunchedEffect(tick, missing.isEmpty(), locationOn) {
+        if (missing.isEmpty() && locationOn && tick != lastAutoJoin) {
             lastAutoJoin = tick
-            session.joinHotspot(ssidInput.trim(), passInput)
+            // Carry on exactly where he was, without asking for another tap.
+            when {
+                session.hsRole == "guest" && ssidInput.isNotBlank() ->
+                    session.joinHotspot(ssidInput.trim(), passInput)
+                session.phase == "hotspot" && session.hsRole == "host" && session.hsSsid.isBlank() ->
+                    session.startHotspotHost()
+                session.phase == "idle" || session.phase == "discovering" ->
+                    if (sending) session.beginSend() else session.beginReceive()
+            }
         }
     }
 
@@ -152,37 +159,11 @@ fun NearbyScreen(
                         }
                     }
 
-                    if (missing.isNotEmpty()) {
-                        GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                            Text(
-                                "عشان يلاقي الجهاز التاني، أندرويد بيطلب صلاحية «الأجهزة القريبة» (وعلى أندرويد ١٢ وتحت بيسأل عن الموقع). التطبيق مش بيقرا موقعك ولا بيبعت أي حاجة لأي سيرفر.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = p.textDim
-                            )
-                            Spacer(Modifier.height(10.dp))
-                            Button(onClick = {
-                                safeLaunch({ }) { permLauncher.launch(missing.toTypedArray()) }
-                            }) { Text("اسمح بالصلاحية") }
-                        }
-                    }
-                    if (!WifiDirect.locationOn(ctx)) {
-                        GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                            Text(
-                                "الموقع مقفول من إعدادات الجهاز، وأندرويد مش بيعرض أجهزة Wi-Fi Direct وهو مقفول.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = p.textDim
-                            )
-                            Spacer(Modifier.height(10.dp))
-                            Button(onClick = {
-                                safeLaunch({ }) {
-                                    ctx.startActivity(
-                                        Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
-                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    )
-                                }
-                            }) { Text("افتح إعدادات الموقع") }
-                        }
-                    }
+                    LocationGate(
+                        permMissing = missing,
+                        locationOn = locationOn,
+                        onAsk = { permLauncher.launch(missing.toTypedArray()) }
+                    )
                     if (!WifiDirect.wifiOn(ctx)) {
                         GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                             Text(
@@ -265,11 +246,14 @@ fun NearbyScreen(
 
             "hotspot" -> {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                    if (missing.isNotEmpty() || session.needsPermission) {
-                        PermissionGate(missing.ifEmpty { WifiDirect.permissions().toList() }) {
-                            permLauncher.launch(missing.ifEmpty { WifiDirect.permissions().toList() }.toTypedArray())
+                    LocationGate(
+                        permMissing = if (session.needsPermission) missing.ifEmpty { WifiDirect.permissions().toList() } else missing,
+                        locationOn = locationOn,
+                        onAsk = {
+                            val ask = missing.ifEmpty { WifiDirect.permissions().toList() }
+                            permLauncher.launch(ask.toTypedArray())
                         }
-                    }
+                    )
                     HotspotProgress(session)
                     Spacer(Modifier.height(12.dp))
                     OutlinedButton(onClick = { session.stopHotspot(); session.reset() }) { Text("قفل نقطة الاتصال") }
@@ -381,37 +365,62 @@ fun NearbyScreen(
 }
 
 @Composable
-private fun PermissionGate(missing: List<String>, onAsk: () -> Unit) {
+private fun LocationGate(
+    permMissing: List<String>,
+    locationOn: Boolean,
+    onAsk: () -> Unit
+) {
     val ctx = LocalContext.current
     val p = LocalPalette.current
+    if (permMissing.isEmpty() && locationOn) return
+
     GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        Text(
-            "أندرويد محتاج صلاحية الموقع عشان يتصل بشبكة الجهاز التاني. دوس «اسمح» وجرّب تاني.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = p.accent2
-        )
-        Spacer(Modifier.height(10.dp))
-        Button(onClick = onAsk, modifier = Modifier.fillMaxWidth()) {
-            Text("اسمح بالصلاحية", color = androidx.compose.ui.graphics.Color.White)
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "لو مفيش نافذة بتظهر، معناها إنك رفضتها قبل كده مرتين — افتح إعدادات التطبيق وفعّلها من هناك.",
-            style = MaterialTheme.typography.bodySmall,
-            color = p.textDim
-        )
-        Spacer(Modifier.height(6.dp))
-        OutlinedButton(onClick = {
-            safeLaunch({ }) {
-                ctx.startActivity(
-                    Intent(
-                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        android.net.Uri.fromParts("package", ctx.packageName, null)
-                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
+        if (permMissing.isNotEmpty()) {
+            Text(
+                "صلاحية الموقع للتطبيق نفسه لسه مقفولة. أندرويد محتاجها عشان يشغّل نقطة الاتصال أو يتصل بالشبكة — الموقع نفسه مش مستخدم ولا بيتسجل.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = p.accent2
+            )
+            Spacer(Modifier.height(10.dp))
+            Button(onClick = onAsk, modifier = Modifier.fillMaxWidth()) {
+                Text("اسمح بالصلاحية", color = androidx.compose.ui.graphics.Color.White)
             }
-        }, modifier = Modifier.fillMaxWidth()) {
-            Text("افتح إعدادات التطبيق")
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "لو مفيش نافذة بتظهر، معناها إن MIUI رفضتها قبل كده — افتح إعدادات التطبيق وفعّل «الموقع» من هناك.",
+                style = MaterialTheme.typography.bodySmall,
+                color = p.textDim
+            )
+            Spacer(Modifier.height(6.dp))
+            OutlinedButton(onClick = {
+                safeLaunch({ }) {
+                    ctx.startActivity(
+                        Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            android.net.Uri.fromParts("package", ctx.packageName, null)
+                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }
+            }, modifier = Modifier.fillMaxWidth()) {
+                Text("افتح إعدادات التطبيق")
+            }
+        } else {
+            Text(
+                "الموقع مقفول من إعدادات الجهاز (مش من التطبيق). أندرويد بيمنع البحث والاتصال بالشبكات والموقع مقفول.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = p.accent2
+            )
+            Spacer(Modifier.height(10.dp))
+            Button(onClick = {
+                safeLaunch({ }) {
+                    ctx.startActivity(
+                        Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }
+            }, modifier = Modifier.fillMaxWidth()) {
+                Text("افتح إعدادات الموقع", color = androidx.compose.ui.graphics.Color.White)
+            }
         }
     }
 }
@@ -587,6 +596,19 @@ private fun HotspotProgress(session: TransferSession) {
     } else if (session.hsRole == "host") {
         Text("بشغّل نقطة الاتصال…", style = MaterialTheme.typography.bodySmall, color = p.textDim)
     } else if (session.hsRole == "guest") {
-        Text("بيدخل على الشبكة…", style = MaterialTheme.typography.bodySmall, color = p.textDim)
+        val failure = session.error
+        if (failure == null) {
+            Text("بيدخل على الشبكة…", style = MaterialTheme.typography.bodySmall, color = p.textDim)
+            Spacer(Modifier.height(8.dp))
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        } else {
+            Text(failure, style = MaterialTheme.typography.bodyMedium, color = p.accent2)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "اتأكد إن الجهاز التاني لسه شغال نقطة اتصال، وبعدها جرّب تاني.",
+                style = MaterialTheme.typography.bodySmall,
+                color = p.textDim
+            )
+        }
     }
 }
