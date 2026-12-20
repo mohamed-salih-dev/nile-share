@@ -170,6 +170,8 @@
     <string name="dest_saves_to">هيتم الحفظ في: %1$s</string>
     <string name="dest_custom_short">مكان مخصص</string>
     <string name="dest_not_writable">مش مسموح بالكتابة هنا</string>
+    <string name="dest_ready">المجلد جاهز وبيظهر في الملفات دلوقتي</string>
+    <string name="dest_failed">مش قادر أكتب في المكان ده على جهازك. جرّب مجلد تاني.</string>
     <string name="save_target_title">مكان الحفظ</string>
     <string name="save_target_app">مجلد التطبيق</string>
     <string name="save_target_app_desc">جوه التطبيق — متاح دايماً ومن غير أي صلاحية</string>

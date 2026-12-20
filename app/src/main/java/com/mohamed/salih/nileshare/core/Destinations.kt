@@ -59,6 +59,41 @@ object Destinations {
         return out.take(24).toList()
     }
 
+    /**
+     * Makes the folder really exist as soon as it is chosen. MediaStore only
+     * materialises a directory when a file is written into it, so a fresh
+     * Download/test would be invisible in his file manager until the first file
+     * arrived. We drop a hidden zero-byte ".nomedia" marker in the collection's
+     * own provider, which creates the directory, keeps it out of the gallery and
+     * proves the write path works right now instead of at the first transfer.
+     */
+    fun ensureFolder(ctx: Context, c: DestCollection, sub: String): Boolean {
+        if (Build.VERSION.SDK_INT < 29) return false
+        if (sub.isBlank()) return true
+        if (subFolders(ctx, c).contains(sub)) return true
+        val rel = pathOf(c, sub)
+        val (uri, mime) = when (c.base) {
+            "Pictures", "DCIM" -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI to "image/png"
+            "Movies" -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI to "video/mp4"
+            "Music" -> MediaStore.Audio.Media.EXTERNAL_CONTENT_URI to "audio/mpeg"
+            else -> MediaStore.Files.getContentUri("external") to "application/octet-stream"
+        }
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, MARKER)
+            put(MediaStore.MediaColumns.MIME_TYPE, mime)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, rel)
+        }
+        return try {
+            val row = ctx.contentResolver.insert(uri, values) ?: return false
+            ctx.contentResolver.openOutputStream(row)?.use { it.flush() } ?: return false
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private const val MARKER = ".nomedia"
+
     private fun collectionUri(c: DestCollection, mime: String): Uri {
         val m = mime.lowercase()
         return when {

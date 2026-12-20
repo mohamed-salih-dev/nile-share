@@ -47,9 +47,14 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.RequestConfiguration
 import com.mohamed.salih.nileshare.BuildConfig
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.mohamed.salih.nileshare.R
 import com.mohamed.salih.nileshare.core.Prefs
 import com.mohamed.salih.nileshare.core.SaveTarget
+import com.mohamed.salih.nileshare.core.DestCollection
 import com.mohamed.salih.nileshare.core.Destinations
 import com.mohamed.salih.nileshare.core.SaveTargets
 import com.mohamed.salih.nileshare.core.WifiDirect
@@ -108,6 +113,26 @@ fun SettingsScreen(
     var coll by remember { mutableStateOf(prefs.destCollection) }
     var sub by remember { mutableStateOf(prefs.destSub ?: "") }
     var newSub by remember { mutableStateOf("") }
+    var destStatus by remember { mutableStateOf<Boolean?>(null) }
+    val destScope = rememberCoroutineScope()
+    // Choosing a destination creates the folder right away, so a failure shows up now
+    // and not at the first received file.
+    val applyDest: (DestCollection, String) -> Unit = { c, name ->
+        destStatus = null
+        destScope.launch {
+            val ok = withContext(Dispatchers.IO) { Destinations.ensureFolder(ctx, c, name) }
+            destStatus = ok
+            if (ok) {
+                coll = c.id
+                sub = name
+                prefs.destCollection = c.id
+                prefs.destSub = name
+                prefs.saveTarget = SaveTarget.CUSTOM.id
+                target = SaveTarget.CUSTOM
+                tick++
+            }
+        }
+    }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -255,10 +280,7 @@ fun SettingsScreen(
                             ok && coll == c.id,
                             {
                                 if (!ok) return@NeonChip
-                                coll = c.id
-                                prefs.destCollection = c.id
-                                prefs.saveTarget = SaveTarget.CUSTOM.id
-                                target = SaveTarget.CUSTOM
+                                applyDest(c, if (coll == c.id) sub else "")
                             },
                             if (ok) p.accent else Color(0xFF6B7280)
                         )
@@ -276,7 +298,7 @@ fun SettingsScreen(
                 val c = Destinations.byId(coll)!!
                 val canWrite = Destinations.writable(c)
                 val subs = remember(coll, tick) { if (canWrite) Destinations.subFolders(ctx, c) else emptyList() }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(
                     stringResource(R.string.dest_saves_to, Destinations.pathOf(c, sub)),
                     style = MaterialTheme.typography.bodyMedium,
@@ -285,41 +307,43 @@ fun SettingsScreen(
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     NeonChip(stringResource(R.string.dest_no_sub), sub.isEmpty(), {
-                        sub = ""
-                        prefs.destSub = ""
-                        prefs.saveTarget = SaveTarget.CUSTOM.id
-                    }, p.accent)
+                        if (!canWrite) return@NeonChip
+                        applyDest(c, "")
+                    }, if (canWrite) p.accent else Color(0xFF6B7280))
                     subs.forEach { name ->
                         NeonChip(name, sub == name, {
                             if (!canWrite) return@NeonChip
-                            sub = name
-                            prefs.destSub = name
-                            prefs.saveTarget = SaveTarget.CUSTOM.id
+                            applyDest(c, name)
                         }, if (canWrite) categoryColor("docs") else Color(0xFF6B7280))
                     }
                 }
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = newSub,
-                        onValueChange = { newSub = it.take(40) },
-                        label = { Text(stringResource(R.string.dest_new_sub_hint)) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = newSub,
+                    onValueChange = { newSub = it.take(40) },
+                    label = { Text(stringResource(R.string.dest_new_sub_hint)) },
+                    singleLine = true,
+                    enabled = canWrite,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    enabled = newSub.isNotBlank() && canWrite,
+                    onClick = {
+                        val name = newSub.trim()
+                        newSub = ""
+                        applyDest(c, name)
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(stringResource(R.string.dest_use_name)) }
+                val status = destStatus
+                if (status != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(if (status) R.string.dest_ready else R.string.dest_failed),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (status) p.accent2 else Color(0xFFFF6B6B)
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Button(
-                        enabled = newSub.isNotBlank() && canWrite,
-                        onClick = {
-                            val name = newSub.trim()
-                            sub = name
-                            prefs.destSub = name
-                            prefs.destCollection = c.id
-                            prefs.saveTarget = SaveTarget.CUSTOM.id
-                            target = SaveTarget.CUSTOM
-                            newSub = ""
-                        }
-                    ) { Text(stringResource(R.string.dest_use_name)) }
                 }
             }
         }
