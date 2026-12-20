@@ -24,6 +24,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -33,6 +36,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.mohamed.salih.nileshare.R
@@ -61,6 +67,24 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
         session.beginAutomatic()
     }
     val missing = remember(tick) { WifiDirect.missing(ctx) }
+    var askedOnce by remember { mutableStateOf(false) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) tick++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // Ask with the standard Android dialog the moment the screen needs it, so he
+    // taps سماح/رفض there instead of hunting for the permission in settings.
+    LaunchedEffect(missing) {
+        if (missing.isNotEmpty() && !askedOnce) {
+            askedOnce = true
+            permLauncher.launch(missing.toTypedArray())
+        }
+    }
 
     // Receive side shows its code immediately; send side starts searching on
     // its own. Nobody picks a transport, nobody presses a button first.
@@ -121,6 +145,42 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
                             Button(onClick = {
                                 safeLaunch({ }) { permLauncher.launch(missing.toTypedArray()) }
                             }) { Text("اسمح بالصلاحية") }
+                        }
+                    }
+                    if (!WifiDirect.locationOn(ctx)) {
+                        GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                            Text(
+                                "الموقع مقفول من إعدادات الجهاز، وأندرويد مش بيعرض أجهزة Wi-Fi Direct وهو مقفول.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = p.textDim
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Button(onClick = {
+                                safeLaunch({ }) {
+                                    ctx.startActivity(
+                                        Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }
+                            }) { Text("افتح إعدادات الموقع") }
+                        }
+                    }
+                    if (!WifiDirect.wifiOn(ctx)) {
+                        GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                            Text(
+                                "الواي فاي مقفول، والبحث عن الأجهزة القريبة محتاجه.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = p.textDim
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Button(onClick = {
+                                safeLaunch({ }) {
+                                    ctx.startActivity(
+                                        Intent(Settings.ACTION_WIFI_SETTINGS)
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }
+                            }) { Text("افتح إعدادات الواي فاي") }
                         }
                     }
 
