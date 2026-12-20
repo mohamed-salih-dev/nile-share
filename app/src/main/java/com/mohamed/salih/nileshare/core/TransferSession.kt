@@ -334,6 +334,17 @@ class TransferSession(private val ctx: Context) {
             error = "محتاج صلاحية «الأجهزة القريبة» (وعلى أندرويد ١٢ وتحت صلاحية الموقع) الأول"
             return
         }
+        // Wi-Fi Direct scanning and an access point cannot run together on
+        // Android 11; stop the scan so it cannot report a misleading error
+        // underneath the code.
+        discovering = false
+        discoverThread = null
+        try {
+            wifi.stopDiscover()
+        } catch (e: Exception) {
+            // ignore
+        }
+        error = null
         transport = Transport.HOTSPOT
         hsRole = "host"
         phase = "hotspot"
