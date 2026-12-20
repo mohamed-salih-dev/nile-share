@@ -13,6 +13,7 @@ import org.json.JSONObject
 import java.io.File
 import java.net.InetSocketAddress
 import java.net.ServerSocket
+import java.net.Socket
 
 data class ChatMsg(val text: String, val mine: Boolean, val time: Long, val delivered: Boolean)
 
@@ -51,7 +52,7 @@ class TransferSession(private val ctx: Context) {
         private set
     var peerName by mutableStateOf("")
         private set
-    var myName by mutableStateOf("جهاز")
+    var myName by mutableStateOf(readableName())
         private set
     var isGroupOwner by mutableStateOf(false)
         private set
@@ -86,6 +87,8 @@ class TransferSession(private val ctx: Context) {
     var hsNote by mutableStateOf<String?>(null)
         private set
 
+    private val instanceId = java.util.UUID.randomUUID().toString()
+
     private val prober = LanDiscovery.Prober { hosts -> onLanFound(hosts) }
     private val responder = LanDiscovery.Responder()
     private var listener: ServerSocket? = null
@@ -116,7 +119,11 @@ class TransferSession(private val ctx: Context) {
     init {
         wifi.onPeers = { list -> peers = list }
         wifi.onThisDevice = { name -> myName = name }
-        wifi.onError = { msg -> if (error == null) error = msg }
+        wifi.onError = { msg ->
+            // A failed peer scan is irrelevant once the phones are already
+            // talking over another path; it must not sit above a live transfer.
+            if (link == null && error == null) error = msg
+        }
         wifi.onState = { enabled -> p2pEnabled = enabled }
         wifi.onConnection = { info -> onConnection(info) }
         wifi.start()
@@ -153,7 +160,7 @@ class TransferSession(private val ctx: Context) {
                 } catch (e: InterruptedException) {
                     return@Thread
                 }
-                if (link == null && phase == "discovering") startHotspotHost()
+                if (link == null && !connecting && phase == "discovering") startHotspotHost()
             }.also { it.isDaemon = true; it.start() }
         } else {
             startHotspotHost()
@@ -172,7 +179,6 @@ class TransferSession(private val ctx: Context) {
         error = null
         phase = "discovering"
         startListener()
-        responder.start()
         if (WifiDirect.missing(ctx).isEmpty()) {
             startDiscovery()
         }
@@ -222,7 +228,7 @@ class TransferSession(private val ctx: Context) {
                     } catch (e: Exception) {
                         break
                     }
-                    if (link != null) {
+                    if (link != null || connecting) {
                         try {
                             s.close()
                         } catch (e: Exception) {
@@ -230,16 +236,8 @@ class TransferSession(private val ctx: Context) {
                         }
                         continue
                     }
-                    try {
-                        s.tcpNoDelay = true
-                        attach(Link.fromSocket(s))
-                    } catch (e: Exception) {
-                        try {
-                            s.close()
-                        } catch (ignored: Exception) {
-                            // ignore
-                        }
-                    }
+                    connecting = true
+                    attach(s)
                 }
             } catch (e: Exception) {
                 // port already taken by an earlier attempt: nothing to do
@@ -256,8 +254,9 @@ class TransferSession(private val ctx: Context) {
         Thread {
             for (host in hosts) {
                 try {
-                    attach(Link.join(host, Hotspot.PORT, 4000))
-                    connecting = false
+                    val socket = Socket()
+                    socket.connect(InetSocketAddress(host, Hotspot.PORT), 4000)
+                    attach(socket)
                     return@Thread
                 } catch (e: Exception) {
                     // try the next address
@@ -379,8 +378,12 @@ class TransferSession(private val ctx: Context) {
                 tries++
             }
             try {
-                val l = Link.host(Hotspot.PORT, 600_000)
-                attach(l)
+                val server = ServerSocket()
+                server.reuseAddress = true
+                server.bind(InetSocketAddress(Hotspot.PORT))
+                val socket = server.accept()
+                server.close()
+                attach(socket)
             } catch (e: Exception) {
                 if (phase == "hotspot") error = "الاستقبال وقف: ${e.message ?: "خطأ"}"
             }
@@ -415,7 +418,14 @@ class TransferSession(private val ctx: Context) {
                 hsNote = "اتصلت بالشبكة — بفتح الاتصال…"
                 Thread {
                     try {
-                        attach(Link.joinOn(network, hostIp, Hotspot.PORT))
+                        val socket = Socket()
+                        try {
+                            network.bindSocket(socket)
+                        } catch (e: Exception) {
+                            // best effort
+                        }
+                        socket.connect(InetSocketAddress(hostIp, Hotspot.PORT), 15_000)
+                        attach(socket)
                     } catch (e: Exception) {
                         error = "مش قادر أوصل للجهاز التاني: ${e.message ?: "خطأ"}"
                         hsNote = null
@@ -456,21 +466,59 @@ class TransferSession(private val ctx: Context) {
         return null
     }
 
-    private fun attach(l: Link) {
-        link = l
+    /**
+     * Turns a fresh socket into a connection only when the other side proves it
+     * is a different phone. A socket that stays silent, or that turns out to be
+     * this same phone talking to itself, is closed and we go back to searching.
+     */
+    private fun attach(socket: Socket) {
         Thread {
+            var l: Link? = null
             try {
-                l.sendHello(myName)
-                peerName = l.readHello()
-                phase = "connected"
-                hsNote = null
+                socket.tcpNoDelay = true
+                socket.soTimeout = 5_000
+                l = Link.fromSocket(socket)
+                l.sendHello(myName, instanceId)
+                val name = l.readHello()
+                val id = l.readHelloId()
+                if (id == instanceId) {
+                    // Our own listener answered our own shout: not a peer.
+                    l.close()
+                    return@Thread
+                }
+                socket.soTimeout = 0
+                link = l
+                peerName = name.ifBlank { "جهاز" }
                 error = null
+                phase = "connected"
+                // Found each other: stop looking so the radios go quiet.
+                prober.stop()
+                discovering = false
+                discoverThread = null
+                try {
+                    wifi.stopDiscover()
+                } catch (e: Exception) {
+                    // ignore
+                }
                 startReading()
                 if (sendUris.isNotEmpty()) startSending()
             } catch (e: Exception) {
-                link = null
-                error = "الاتصال اتقطع: ${e.message ?: "خطأ"}"
-                phase = "error"
+                try {
+                    l?.close()
+                } catch (ignored: Exception) {
+                    // ignore
+                }
+                try {
+                    socket.close()
+                } catch (ignored: Exception) {
+                    // ignore
+                }
+                if (link == null && phase != "cancelled") {
+                    // Stay on the search screen; this was not a connection.
+                    phase = "discovering"
+                }
+            } finally {
+                connecting = false
             }
         }.start()
     }
@@ -538,7 +586,7 @@ class TransferSession(private val ctx: Context) {
         isGroupOwner = info.isGroupOwner
         if (link != null || connecting) return
         if (info.isGroupOwner) {
-            // The shared listener already accepts the other phone.
+            // The shared listener accepts the other phone and runs the handshake.
             phase = "linking"
             return
         }
@@ -547,12 +595,12 @@ class TransferSession(private val ctx: Context) {
         connecting = true
         Thread {
             try {
-                attach(Link.join(host, WifiDirect.PORT, 10_000))
+                val socket = Socket()
+                socket.connect(InetSocketAddress(host, WifiDirect.PORT), 10_000)
+                attach(socket)
             } catch (e: Exception) {
-                error = "الاتصال اتقطع: ${e.message ?: "خطأ"}"
-                phase = "error"
-            } finally {
                 connecting = false
+                if (link == null) phase = "discovering"
             }
         }.start()
     }
@@ -583,6 +631,7 @@ class TransferSession(private val ctx: Context) {
         Thread {
             try {
                 synchronized(writeLock) { l.sendOffer(sendNames.zip(sendSizes) { n, s -> Offer(n, s) }) }
+                phase = "offering"
                 var waited = 0
                 while (decision == null && waited < 120_000) {
                     Thread.sleep(150)
@@ -738,6 +787,13 @@ class TransferSession(private val ctx: Context) {
             lastTick = now
             lastBytes = done
         }
+    }
+
+    private fun readableName(): String = try {
+        val model = Build.MODEL ?: ""
+        if (model.isBlank()) "جهاز" else model.trim()
+    } catch (e: Exception) {
+        "جهاز"
     }
 
     private fun sizeOf(uri: Uri): Long {

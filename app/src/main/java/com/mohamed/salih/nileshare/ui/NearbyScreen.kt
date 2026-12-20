@@ -96,7 +96,8 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         val error = session.error
-        if (error != null) {
+        val live = session.phase in setOf("connected", "offered", "offering", "sending", "receiving", "done")
+        if (error != null && !live) {
             GlassCard(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 Text(error, style = MaterialTheme.typography.bodySmall, color = p.accent2)
             }
@@ -257,6 +258,21 @@ fun NearbyScreen(session: TransferSession, onChat: () -> Unit, onDone: () -> Uni
                         Button(onClick = { session.accept() }) { Text("قبول") }
                         OutlinedButton(onClick = { session.reject(); onDone() }) { Text("رفض") }
                     }
+                }
+            }
+
+            "offering" -> {
+                GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                    Text("بيستنى الجهاز التاني يقبل…", style = MaterialTheme.typography.titleSmall, color = p.accent)
+                    Text(
+                        "افتح شاشة الاستقبال على الجهاز التاني ودوس «قبول» — الملفات هتبدأ تتحول على طول.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = p.textDim
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(onClick = { session.cancel(); onDone() }) { Text("إلغاء") }
                 }
             }
 

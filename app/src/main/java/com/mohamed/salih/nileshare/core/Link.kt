@@ -77,9 +77,10 @@ class Link private constructor(private val socket: Socket) {
         }
     }
 
-    fun sendHello(name: String) {
+    fun sendHello(name: String, instanceId: String) {
         output.writeUTF("HELLO")
         output.writeUTF(name)
+        output.writeUTF(instanceId)
         output.flush()
     }
 
@@ -87,6 +88,9 @@ class Link private constructor(private val socket: Socket) {
         expect("HELLO")
         return input.readUTF()
     }
+
+    /** The random id the other phone sent with its hello, used to spot ourselves. */
+    fun readHelloId(): String = input.readUTF()
 
     fun sendOffer(files: List<Offer>) {
         output.writeUTF("OFFER")

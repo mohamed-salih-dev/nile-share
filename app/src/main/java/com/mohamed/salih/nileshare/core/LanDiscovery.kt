@@ -93,10 +93,11 @@ object LanDiscovery {
                             s.receive(packet)
                             val text = String(packet.data, 0, packet.length).trim()
                             if (text.startsWith(REPLY)) {
+                                val own = myAddresses()
                                 val hosts = text.removePrefix(REPLY)
                                     .split(',')
                                     .map { it.trim() }
-                                    .filter { it.isNotBlank() }
+                                    .filter { it.isNotBlank() && !own.contains(it) }
                                 if (hosts.isNotEmpty()) {
                                     running = false
                                     onFound(hosts)
@@ -161,6 +162,9 @@ object LanDiscovery {
                         if (!text.startsWith(ASK)) continue
                         val mine = myAddresses()
                         if (mine.isEmpty()) continue
+                        // Never answer ourselves: our own shout must not look
+                        // like another phone.
+                        if (mine.contains(packet.address?.hostAddress ?: "")) continue
                         val reply = (REPLY + mine.joinToString(",")).toByteArray()
                         try {
                             s.send(DatagramPacket(reply, reply.size, packet.address, packet.port))
