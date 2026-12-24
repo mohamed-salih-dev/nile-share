@@ -234,6 +234,14 @@ class TransferSession(private val ctx: Context) {
     fun beginReceive() {
         if (link != null) return
         if (phase != "idle" || hsRole.isNotEmpty()) reset()
+        // This route is the receiving side: a file list left over from an
+        // earlier send must not make it think it is the sender (that would stop
+        // the hotspot from opening at all).
+        sendUris = emptyList()
+        sendNames = emptyList()
+        sendSizes = emptyList()
+        decision = null
+        serving.set(false)
         error = null
         startListener()
         responder.start()
