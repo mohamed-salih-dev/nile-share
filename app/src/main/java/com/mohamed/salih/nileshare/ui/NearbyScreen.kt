@@ -369,6 +369,10 @@ fun NearbyScreen(
             "offering" -> {
                 GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                     Text("بيستنى الجهاز التاني يقبل…", style = MaterialTheme.typography.titleSmall, color = p.accent)
+                    val stage = session.sendStage
+                    if (stage.isNotBlank()) {
+                        Text(stage, style = MaterialTheme.typography.labelSmall, color = p.textDim)
+                    }
                     Text(
                         "افتح شاشة الاستقبال على الجهاز التاني ودوس «قبول». الاتصال فاضل مفتوح ومستني لحد ١٠ دقايق.",
                         style = MaterialTheme.typography.bodySmall,

@@ -175,6 +175,14 @@ class TransferSession(private val ctx: Context) {
     var offerPort by mutableStateOf(0)
         private set
 
+    /** Where the other phone was last reached, for redialling after a drop. */
+    @Volatile
+    private var lastPeerAddr = ""
+
+    /** Plain-language stage of the send path, shown on screen. */
+    var sendStage by mutableStateOf("")
+        private set
+
     /** True while the sending phone is serving the accept-wait. */
     @Volatile
     private var waitingAccept = false
@@ -862,6 +870,7 @@ class TransferSession(private val ctx: Context) {
                 }
                 socket.soTimeout = 0
                 link = l
+                socket.inetAddress?.hostAddress?.let { if (it.isNotBlank()) lastPeerAddr = it }
                 peerName = name.ifBlank { "جهاز" }
                 error = null
                 phase = "connected"
@@ -1035,9 +1044,17 @@ class TransferSession(private val ctx: Context) {
         // field still points at it; never write into that.
         if (liveLink() != null) {
             startSending()
-        } else {
-            beginSend()
+            return
         }
+        if (lastPeerAddr.isNotBlank()) {
+            // The connection dropped after the chat was open: dial the phone
+            // we were talking to and send on the fresh connection.
+            sendStage = "الاتصال اتقطع — بجرب أوصل تاني…"
+            connectToAddress(lastPeerAddr, port)
+            return
+        }
+        sendStage = "بدور على الجهاز التاني…"
+        beginSend()
     }
 
     /**
@@ -1079,6 +1096,7 @@ class TransferSession(private val ctx: Context) {
         }
         if (announcing || serving.get()) return
         announcing = true
+        sendStage = "بجهز العرض (${sendNames.size} ملف)…"
         // The receiving phone will dial this port back when he taps accept.
         startListener()
         val myAddrs = ownAddresses()
@@ -1095,6 +1113,7 @@ class TransferSession(private val ctx: Context) {
                     // phone can still dial back to the address above.
                 }
                 phase = "offering"
+                sendStage = "العرض اتبعت — مستني القبول"
                 var waited = 0
                 while (waited < OFFER_WAIT_MS) {
                     if (serving.get()) return@Thread
@@ -1120,6 +1139,7 @@ class TransferSession(private val ctx: Context) {
                 }
                 waitingAccept = false
                 if (!serving.get()) {
+                    sendStage = "مفيش رد"
                     error = "الجهاز التاني ماردّش — سيبه على شاشة الاستقبال ودوس «قبول» هناك، أو ابعت تاني"
                     phase = "error"
                 }
@@ -1137,16 +1157,19 @@ class TransferSession(private val ctx: Context) {
         Thread {
             try {
                 phase = "sending"
+                sendStage = "ببعت ${sendNames.size} ملف…"
                 lastTick = System.currentTimeMillis()
                 lastBytes = 0
                 l.sendFiles(ctx, sendUris, sendNames, sendSizes) { done ->
                     updateProgress(done)
                 }
                 phase = "done"
+                sendStage = "اتبعت"
             } catch (e: Exception) {
                 if (link === l) link = null
+                sendStage = "الارسال وقف"
                 if (phase != "cancelled") {
-                    error = "الإرسال وقف: ${e.message ?: "خطأ"}"
+                    error = "الإرسال وقف عند ${sendNames.firstOrNull() ?: "الملف"}: ${e.message ?: e.javaClass.simpleName}"
                     phase = "error"
                 }
             }
@@ -1232,6 +1255,7 @@ class TransferSession(private val ctx: Context) {
                     onDecision = { ok -> decision = ok },
                     onFileStart = { name, size ->
                         receiving = true
+                        sendStage = "بيستقبل $name"
                         bytesTotal = size
                         bytesDone = 0
                         phase = "receiving"

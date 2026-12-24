@@ -21,7 +21,13 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +54,11 @@ fun ChatScreen(session: TransferSession, onDone: () -> Unit) {
     val p = LocalPalette.current
     var text by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
+    // Sending a file from the chat is the whole point of a connected chat, and
+    // it must never look like nothing happened.
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { res ->
+        if (res.isNotEmpty()) session.offerFiles(res)
+    }
     val online = session.phase in listOf("connected", "sending", "receiving", "done", "offered")
 
     LaunchedEffect(session.messages.size) {
@@ -124,10 +135,23 @@ fun ChatScreen(session: TransferSession, onDone: () -> Unit) {
             }
         }
 
+        TransferStrip(session)
+
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Box(
+                Modifier
+                    .size(52.dp)
+                    .clip(CircleShape)
+                    .background(p.card)
+                    .clickable(onClick = { picker.launch(arrayOf("*/*")) }),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = null, tint = p.accent)
+            }
+            Spacer(Modifier.width(8.dp))
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
@@ -153,4 +177,84 @@ fun ChatScreen(session: TransferSession, onDone: () -> Unit) {
             }
         }
     }
+}
+
+/** Every step of a file send/receive, in plain words, inside the chat. */
+@Composable
+private fun TransferStrip(session: TransferSession) {
+    val p = LocalPalette.current
+    val phase = session.phase
+    val relevant = phase in setOf("offering", "offered", "pulling", "sending", "receiving", "done")
+    val stage = session.sendStage
+    val failure = session.error
+    if (!relevant && stage.isBlank() && failure == null) return
+
+    GlassCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        when (phase) {
+            "offering" -> {
+                Text("مستني القبول من ${session.peerName}", style = MaterialTheme.typography.titleSmall, color = p.accent)
+                Text(
+                    "الجهاز التاني لازم يدوس «قبول» على شاشة الاستقبال أو في الشات عنده.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = p.textDim
+                )
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+            "offered" -> {
+                Text("${session.peerName} عايز يبعتلك ${session.offers.size} ملف", style = MaterialTheme.typography.titleSmall, color = p.text)
+                session.offers.forEach {
+                    Text("• ${it.name} — ${human(it.size)}", style = MaterialTheme.typography.bodySmall, color = p.textDim)
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { session.accept() }) { Text("قبول") }
+                    OutlinedButton(onClick = { session.reject() }) { Text("رفض") }
+                }
+            }
+            "pulling" -> {
+                Text("بفتح الاتصال بالجهاز التاني…", style = MaterialTheme.typography.titleSmall, color = p.accent)
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+            "sending", "receiving" -> {
+                val total = if (session.bytesTotal > 0) session.bytesTotal else 1
+                val frac = (session.bytesDone.toFloat() / total).coerceIn(0f, 1f)
+                Text(
+                    if (phase == "sending") "بيبعت لـ ${session.peerName}" else "بيستقبل من ${session.peerName}",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = p.text
+                )
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(progress = { frac }, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "${(frac * 100).toInt()}% · ${human(session.bytesDone)} من ${human(session.bytesTotal)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = p.textDim
+                )
+            }
+            "done" -> Text(
+                "خلص — ${human(session.bytesDone)} اتنقلوا",
+                style = MaterialTheme.typography.titleSmall,
+                color = p.accent2
+            )
+            else -> {
+                if (stage.isNotBlank()) {
+                    Text(stage, style = MaterialTheme.typography.bodySmall, color = p.textDim)
+                }
+            }
+        }
+        if (failure != null) {
+            Spacer(Modifier.height(6.dp))
+            Text(failure, style = MaterialTheme.typography.bodySmall, color = p.accent2)
+        }
+    }
+}
+
+private fun human(bytes: Long): String = when {
+    bytes >= 1_073_741_824 -> String.format("%.2f GB", bytes / 1_073_741_824.0)
+    bytes >= 1_048_576 -> String.format("%.1f MB", bytes / 1_048_576.0)
+    bytes >= 1024 -> String.format("%.0f KB", bytes / 1024.0)
+    else -> "$bytes B"
 }
