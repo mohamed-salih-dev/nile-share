@@ -913,17 +913,27 @@ class TransferSession(private val ctx: Context) {
     }
 
     fun accept() {
-        val l = liveLink() ?: return
+        val l = link
+        if (l == null) {
+            // Never a dead button: say why nothing happened.
+            error = "مفيش اتصال دلوقتي — خلّي الجهاز التاني يبعت تاني وسيب الشاشتين مفتوحين"
+            return
+        }
         try {
             synchronized(writeLock) { l.sendDecision(true) }
+            error = null
             phase = "receiving"
         } catch (e: Exception) {
-            error = "مش قادر أرد"
+            error = "مش قادر أرد على الجهاز التاني: ${e.message ?: "خطأ"} — جرّب تاني"
+            link = null
         }
     }
 
     fun reject() {
-        val l = link ?: return
+        val l = link ?: run {
+            error = "مفيش اتصال دلوقتي"
+            return
+        }
         try {
             synchronized(writeLock) { l.sendDecision(false) }
         } catch (e: Exception) {

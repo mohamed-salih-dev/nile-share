@@ -335,6 +335,11 @@ fun NearbyScreen(
                     session.offers.forEach {
                         Text("• ${it.name} — ${human(it.size)}", style = MaterialTheme.typography.bodySmall, color = p.textDim)
                     }
+                    val failure = session.error
+                    if (failure != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(failure, style = MaterialTheme.typography.bodySmall, color = p.accent2)
+                    }
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { session.accept() }) { Text("قبول") }
