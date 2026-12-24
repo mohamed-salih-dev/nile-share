@@ -51,24 +51,36 @@ object Hotspot {
             n.startsWith("p2p") || n.startsWith("lo")
     }
 
+    /** The interface the phone is actually using for its default route. */
+    fun defaultInterfaceName(ctx: Context): String? = try {
+        val cm = ctx.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        val network = cm?.activeNetwork
+        cm?.getLinkProperties(network)?.interfaceName
+    } catch (e: Throwable) {
+        null
+    }
+
     /**
-     * The address the guest should dial. Only the hotspot's own interface will
-     * do: a carrier address (10.x on rmnet) is unreachable from the other phone,
-     * which is exactly the mistake that made the first code useless.
+     * The address the guest should dial: the hotspot interface itself, never the
+     * phone's default route. A carrier address (10.x on cellular) is unreachable
+     * from the other phone and made every QR useless, so only a 192.168 address
+     * on an interface that is not the default route is accepted.
      */
-    fun hostAddress(): String? {
-        val all = addresses().filterNot { isExcluded(it.first) }
-        val ap = all.firstOrNull { (name, ip) ->
-            (name.startsWith("ap") || name.startsWith("swlan") || name.startsWith("softap") ||
-                name.startsWith("wlan1") || name.startsWith("wlan2")) && ip.startsWith("192.168.")
+    fun hostAddress(ctx: Context): String? {
+        val active = defaultInterfaceName(ctx)
+        val rows = addresses().filterNot { isExcluded(it.first) }
+        fun apLike(n: String): Boolean {
+            val name = n.lowercase()
+            return name.startsWith("ap") || name.startsWith("swlan") ||
+                name.startsWith("softap") || name.startsWith("wlan1") || name.startsWith("wlan2")
         }
-        if (ap != null) return ap.second
-        val apAny = all.firstOrNull { (name, _) ->
-            name.startsWith("ap") || name.startsWith("swlan") || name.startsWith("softap")
-        }
-        if (apAny != null) return apAny.second
-        // A local-only hotspot is always 192.168.x.x; anything else is not it.
-        return all.firstOrNull { (_, ip) -> ip.startsWith("192.168.") }?.second
+        val usable = rows.filter { it.first != active }
+        usable.firstOrNull { (n, ip) -> apLike(n) && ip.startsWith("192.168.") }?.let { return it.second }
+        // When the hotspot is the only Wi-Fi, the AP borrows wlan0 and the
+        // active network is cellular: the 192.168 address is still the right one.
+        usable.firstOrNull { (_, ip) -> ip.startsWith("192.168.") }?.let { return it.second }
+        usable.firstOrNull { (n, _) -> apLike(n) }?.let { return it.second }
+        return null
     }
 
     fun supported(): Boolean = Build.VERSION.SDK_INT >= 26
@@ -104,6 +116,10 @@ class HotspotHost(private val ctx: Context) {
     var onReady: ((String, String) -> Unit)? = null
     var onError: ((String) -> Unit)? = null
 
+    /** A request is already with the platform; a second one is refused. */
+    @Volatile
+    private var pending = false
+
     @RequiresApi(Build.VERSION_CODES.O)
     fun start() {
         val w = wifi ?: run {
@@ -114,9 +130,12 @@ class HotspotHost(private val ctx: Context) {
             onReady?.invoke(ssid, pass)
             return
         }
+        if (pending) return
+        pending = true
         try {
             w.startLocalOnlyHotspot(object : WifiManager.LocalOnlyHotspotCallback() {
                 override fun onStarted(r: WifiManager.LocalOnlyHotspotReservation) {
+                    pending = false
                     reservation = r
                     @Suppress("DEPRECATION")
                     val cfg = r.wifiConfiguration
@@ -126,17 +145,27 @@ class HotspotHost(private val ctx: Context) {
                 }
 
                 override fun onStopped() {
+                    pending = false
                     reservation = null
                 }
 
                 override fun onFailed(reason: Int) {
+                    pending = false
                     onError?.invoke(reasonText(reason))
                 }
             }, Handler(Looper.getMainLooper()))
         } catch (e: SecurityException) {
+            pending = false
             onError?.invoke("محتاج صلاحية الموقع (وعلى أندرويد ١٣ صلاحية الأجهزة القريبة) عشان يشغّل نقطة الاتصال")
         } catch (e: Exception) {
-            onError?.invoke("مش قادر أشغّل نقطة الاتصال: ${e.message ?: "خطأ"}")
+            pending = false
+            val text = e.message ?: ""
+            if (text.contains("already has an active", ignoreCase = true)) {
+                // The hotspot this phone opened a moment ago is still running:
+                // its own callback carries the name and password. Not a failure.
+                return
+            }
+            onError?.invoke("مش قادر أشغّل نقطة الاتصال: ${text.ifBlank { "خطأ" }}")
         }
     }
 
@@ -152,7 +181,7 @@ class HotspotHost(private val ctx: Context) {
     private fun reasonText(reason: Int): String = when (reason) {
         WifiManager.LocalOnlyHotspotCallback.ERROR_NO_CHANNEL -> "مفيش قناة واي فاي فاضية — اقفل الواي فاي وجرّب تاني"
         WifiManager.LocalOnlyHotspotCallback.ERROR_INCOMPATIBLE_MODE -> "الواي فاي في وضع مش متوافق — اقفل الواي فاي وجرّب تاني"
-        WifiManager.LocalOnlyHotspotCallback.ERROR_TETHERING_DISALLOWED -> "الجهاز أو الروم مانع تشغيل نقطة الاتصال"
+        WifiManager.LocalOnlyHotspotCallback.ERROR_TETHERING_DISALLOWED -> "الروم مانع تشغيل نقطة الاتصال — استخدم نفس شبكة الواي فاي بدالها"
         else -> "نقطة الاتصال ما اشتغلتش (كود $reason)"
     }
 }

@@ -29,6 +29,18 @@ class Link private constructor(private val socket: Socket) {
     @Volatile var paused = false
     @Volatile var cancelled = false
 
+    /**
+     * The other phone's address on this socket. The receive side dials this
+     * back when he accepts, so the transfer never depends on this socket
+     * staying open.
+     */
+    val remoteAddress: String?
+        get() = try {
+            socket.inetAddress?.hostAddress
+        } catch (e: Exception) {
+            null
+        }
+
     /** False once the peer or this end has closed the socket. */
     val alive: Boolean
         get() = try {
@@ -92,8 +104,16 @@ class Link private constructor(private val socket: Socket) {
     /** The random id the other phone sent with its hello, used to spot ourselves. */
     fun readHelloId(): String = input.readUTF()
 
-    fun sendOffer(files: List<Offer>) {
-        output.writeUTF("OFFER")
+    /**
+     * Carries the sender's own addresses and listening port with the file list,
+     * so the receiving phone can dial back on its own when he taps accept.
+     */
+    fun sendOffer(addrs: List<String>, port: Int, files: List<Offer>) {
+        output.writeUTF("OFFER2")
+        output.writeInt(port)
+        val list = addrs.filter { it.isNotBlank() }.distinct().take(6)
+        output.writeInt(list.size)
+        list.forEach { output.writeUTF(it) }
         output.writeInt(files.size)
         files.forEach {
             output.writeUTF(it.name)
@@ -107,6 +127,15 @@ class Link private constructor(private val socket: Socket) {
         val count = input.readInt()
         return (0 until count).map { Offer(input.readUTF(), input.readLong()) }
     }
+
+    /** "I accept — send me the files on this connection." */
+    fun sendPull() {
+        output.writeUTF("PULL")
+        output.flush()
+    }
+
+    /** The first command on a fresh connection the other phone opened. */
+    fun readCommand(): String = input.readUTF()
 
     fun sendDecision(accept: Boolean) {
         output.writeUTF(if (accept) "ACCEPT" else "REJECT")
@@ -153,7 +182,7 @@ class Link private constructor(private val socket: Socket) {
     /** Blocking read loop. Returns when the peer sends DONE/BYE or the socket closes. */
     fun receiveLoop(
         dir: File,
-        onOffer: (List<Offer>) -> Unit,
+        onOffer: (List<String>, Int, List<Offer>) -> Unit,
         onDecision: (Boolean) -> Unit,
         onFileStart: (String, Long) -> Unit,
         onProgress: (Long) -> Unit,
@@ -192,7 +221,14 @@ class Link private constructor(private val socket: Socket) {
                 }
                 "OFFER" -> {
                     val count = input.readInt()
-                    onOffer((0 until count).map { Offer(input.readUTF(), input.readLong()) })
+                    onOffer(emptyList(), 0, (0 until count).map { Offer(input.readUTF(), input.readLong()) })
+                }
+                "OFFER2" -> {
+                    val theirPort = input.readInt()
+                    val addrCount = input.readInt()
+                    val addrs = (0 until addrCount).map { input.readUTF() }
+                    val count = input.readInt()
+                    onOffer(addrs, theirPort, (0 until count).map { Offer(input.readUTF(), input.readLong()) })
                 }
                 "ACCEPT" -> onDecision(true)
                 "REJECT" -> onDecision(false)

@@ -112,9 +112,24 @@ class TransferSession(private val ctx: Context) {
     var needsPermission by mutableStateOf(false)
         private set
 
+    /** Gateways a phone's hotspot hands out, in the order worth trying. */
+    private val KNOWN_GATEWAYS = listOf("192.168.43.1", "192.168.49.1", "192.168.232.1", "192.168.137.1", "192.168.0.1", "192.168.1.1")
+
+    /** How long the sending phone waits for the other one to tap accept. */
+    private val OFFER_WAIT_MS = 10 * 60 * 1000L
+
+    /** True when this phone's ROM refused to open a hotspot at all. */
+    var hotspotFailed by mutableStateOf(false)
+        private set
+
     private val instanceId = java.util.UUID.randomUUID().toString()
 
-    private val prober = LanDiscovery.Prober { hosts -> onLanFound(hosts) }
+    @Volatile
+    private var prober: LanDiscovery.Prober? = null
+
+    @Volatile
+    private var shouting = false
+    private var shoutThread: Thread? = null
     private val responder = LanDiscovery.Responder()
     private var listener: ServerSocket? = null
     private var listenThread: Thread? = null
@@ -127,6 +142,22 @@ class TransferSession(private val ctx: Context) {
 
     @Volatile
     private var decision: Boolean? = null
+
+    /** Where the offer came from, so accept can dial back without the socket. */
+    var offerAddrs by mutableStateOf<List<String>>(emptyList())
+        private set
+    var offerPort by mutableStateOf(0)
+        private set
+
+    /** True while the sending phone is serving the accept-wait. */
+    @Volatile
+    private var waitingAccept = false
+
+    /** Guards against two channels (dial-back and old socket) sending twice. */
+    private val serving = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    @Volatile
+    private var announcing = false
 
     var messages by mutableStateOf<List<ChatMsg>>(emptyList())
         private set
@@ -206,7 +237,7 @@ class TransferSession(private val ctx: Context) {
         if (WifiDirect.missing(ctx).isEmpty()) {
             startDiscovery()
         }
-        prober.start(20_000)
+        startShouting()
     }
 
     /**
@@ -225,11 +256,11 @@ class TransferSession(private val ctx: Context) {
         responder.start()
         if (WifiDirect.missing(ctx).isEmpty()) {
             startDiscovery()
-            if (sendUris.isNotEmpty()) prober.start(15_000)
+            if (sendUris.isNotEmpty()) startShouting()
         } else {
             // Without the permission Wi-Fi Direct is unusable, but the local
             // network shout still works and needs no permission at all.
-            if (sendUris.isNotEmpty()) prober.start(15_000)
+            if (sendUris.isNotEmpty()) startShouting()
         }
     }
 
@@ -272,6 +303,17 @@ class TransferSession(private val ctx: Context) {
                     } catch (e: Exception) {
                         break
                     }
+                    // While we wait for the other phone to accept, the first
+                    // connection we get is the receiving phone dialling back.
+                    if (waitingAccept && !serving.get()) {
+                        Thread {
+                            handlePull(s)
+                        }.also {
+                            it.isDaemon = true
+                            it.start()
+                        }
+                        continue
+                    }
                     if (link != null || connecting) {
                         try {
                             s.close()
@@ -293,18 +335,57 @@ class TransferSession(private val ctx: Context) {
         }
     }
 
+    /**
+     * Shouts on the local network again and again until the other phone
+     * answers. One short burst looked exactly like "no devices" whenever the
+     * other phone was a few seconds slower to open its screen.
+     */
+    private fun startShouting() {
+        shouting = true
+        if (shoutThread?.isAlive == true) return
+        shoutThread = Thread {
+            while (shouting) {
+                if (link != null) break
+                val p = LanDiscovery.Prober { hosts -> onLanFound(hosts) }
+                prober = p
+                p.start(6_000)
+                try {
+                    Thread.sleep(7_000)
+                } catch (e: InterruptedException) {
+                    break
+                }
+                p.stop()
+            }
+        }.also {
+            it.isDaemon = true
+            it.start()
+        }
+    }
+
+    private fun stopShouting() {
+        shouting = false
+        prober?.stop()
+        prober = null
+        shoutThread = null
+    }
+
     private fun onLanFound(hosts: List<String>) {
         if (link != null || connecting) return
         connecting = true
         Thread {
+            // The other phone may have bound a fallback port; try the range.
+            val ports = listOf(port) + (Hotspot.PORT..(Hotspot.PORT + 10))
             for (host in hosts) {
-                try {
-                    val socket = Socket()
-                    socket.connect(InetSocketAddress(host, Hotspot.PORT), 4000)
-                    attach(socket)
-                    return@Thread
-                } catch (e: Exception) {
-                    // try the next address
+                for (candidate in ports.distinct()) {
+                    try {
+                        val socket = Socket()
+                        socket.connect(InetSocketAddress(host, candidate), 2500)
+                        port = candidate
+                        attach(socket)
+                        return@Thread
+                    } catch (e: Exception) {
+                        // try the next address or port
+                    }
                 }
             }
             connecting = false
@@ -422,12 +503,18 @@ class TransferSession(private val ctx: Context) {
         host.onReady = { ssid, pass ->
             hsSsid = ssid
             hsPass = pass
+            hotspotFailed = false
             hsNote = "نقطة الاتصال شغالة — استنى الجهاز التاني يدخل"
             listenForGuest()
         }
         host.onError = { msg ->
             error = msg
             hsNote = null
+            hotspotFailed = true
+            // The hotspot is only one way in. The listener and the network
+            // shout are already up, so the two phones can still meet on the
+            // same Wi-Fi without any hotspot at all.
+            if (WifiDirect.missing(ctx).isEmpty()) startShouting()
             if (msg.contains("صلاحية")) needsPermission = true
         }
         host.start()
@@ -437,23 +524,15 @@ class TransferSession(private val ctx: Context) {
         val running = hostThread
         if (running != null && running.isAlive) return
         hostThread = Thread {
-            var tries = 0
-            while (hsIp.isBlank() && tries < 30) {
-                Hotspot.hostAddress()?.let { hsIp = it }
-                if (hsIp.isNotBlank()) break
-                try {
-                    Thread.sleep(500)
-                } catch (e: InterruptedException) {
+            var waited = 0
+            while (waited < 20_000) {
+                // Only the hotspot interface's own address will do: the
+                // sending phone dials whatever the code carries.
+                Hotspot.hostAddress(ctx)?.let { if (hsIp != it) hsIp = it }
+                if (hsIp.isNotBlank()) {
+                    hsNote = "نقطة الاتصال شغالة — استنى الجهاز التاني يدخل"
                     return@Thread
                 }
-                tries++
-            }
-            // The shared listener accepts the other phone; here we only make
-            // sure the address shown in the code is the hotspot's own.
-            var waited = 0
-            while (hsIp.isBlank() && waited < 30_000) {
-                Hotspot.hostAddress()?.let { hsIp = it }
-                if (hsIp.isNotBlank()) break
                 try {
                     Thread.sleep(500)
                 } catch (e: InterruptedException) {
@@ -461,6 +540,7 @@ class TransferSession(private val ctx: Context) {
                 }
                 waited += 500
             }
+            hsNote = "نقطة الاتصال شغالة، بس أندرويد لسه ما أداش عنوانها — استخدم نفس شبكة الواي فاي من تحت"
         }.also {
             it.isDaemon = true
             it.start()
@@ -583,26 +663,32 @@ class TransferSession(private val ctx: Context) {
         val wanted = portOverride ?: port
         hsNote = "بتصل بـ $host:$wanted…"
         Thread {
-            var socket: Socket? = null
-            var lastError = ""
-            for (candidate in listOf(wanted) + (Hotspot.PORT..(Hotspot.PORT + 5)).filter { it != wanted }) {
-                try {
-                    val s = Socket()
-                    s.connect(InetSocketAddress(host, candidate), 6_000)
-                    socket = s
-                    port = candidate
-                    break
-                } catch (e: Exception) {
-                    lastError = e.message ?: e.javaClass.simpleName
+            // The address in the code can be wrong (the other phone may have
+            // advertised the wrong interface), so the usual hotspot gateways
+            // are tried as well before giving up.
+            val targets = (listOf(host) + KNOWN_GATEWAYS.filter { it != host }).distinct()
+            for ((index, target) in targets.withIndex()) {
+                val ports = if (index == 0) {
+                    (listOf(wanted) + (Hotspot.PORT..(Hotspot.PORT + 5))).distinct()
+                } else {
+                    listOf(wanted, Hotspot.PORT).distinct()
+                }
+                for (candidate in ports) {
+                    hsNote = "بتصل بـ $target:$candidate…"
+                    try {
+                        val s = Socket()
+                        s.connect(InetSocketAddress(target, candidate), 2500)
+                        hsIp = target
+                        port = candidate
+                        attach(s)
+                        return@Thread
+                    } catch (e: Exception) {
+                        // try the next address or port
+                    }
                 }
             }
-            val s = socket
-            if (s == null) {
-                error = "مش قادر أوصل على $host — ادخل شبكة الجهاز التاني من إعدادات الواي فاي الأول، وبعدها جرّب تاني ($lastError)"
-                hsNote = null
-            } else {
-                attach(s)
-            }
+            hsNote = null
+            error = "مش قادر أوصل على $host — اتأكد إن الجهازين على نفس الشبكة، وبعدها اكتب العنوان اللي على شاشة الاستقبال هنا"
         }.start()
     }
 
@@ -662,7 +748,7 @@ class TransferSession(private val ctx: Context) {
                 error = null
                 phase = "connected"
                 // Found each other: stop looking so the radios go quiet.
-                prober.stop()
+                stopShouting()
                 discovering = false
                 discoverThread = null
                 try {
@@ -836,6 +922,36 @@ class TransferSession(private val ctx: Context) {
         }
     }
 
+    /**
+     * Our own addresses, best first. Only the local ones: a carrier address is
+     * unreachable from the other phone, and dialling it would just time out.
+     */
+    fun ownAddresses(): List<String> {
+        val bad = listOf("rmnet", "ccmni", "pdp", "clat", "tun", "ppp", "tap", "ipsec", "dummy", "lo")
+        val rows = Hotspot.addresses().filterNot { (name, _) ->
+            val n = name.lowercase()
+            bad.any { n.startsWith(it) }
+        }
+        return rows.mapNotNull { (name, ip) ->
+            val n = name.lowercase()
+            if (!(ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172."))) return@mapNotNull null
+            val score = when {
+                n.startsWith("ap") || n.startsWith("swlan") || n.startsWith("softap") -> 0
+                n.startsWith("wlan") && ip.startsWith("192.168.") -> 1
+                n.startsWith("wlan") -> 2
+                n.startsWith("p2p") -> 3
+                ip.startsWith("192.168.") -> 4
+                else -> 5
+            }
+            score to ip
+        }.sortedBy { it.first }.map { it.second }.distinct()
+    }
+
+    /**
+     * Sends the file list and then waits for the other phone's answer. The wait
+     * is long and it never closes the socket: the receiving phone may take a
+     * while to look at the card and tap accept.
+     */
     private fun startSending() {
         val l = liveLink() ?: run {
             // Nothing to write to yet: stay on the search screen instead of
@@ -843,21 +959,65 @@ class TransferSession(private val ctx: Context) {
             if (error == null) error = "لسه متصلناش بجهاز"
             return
         }
+        if (announcing || serving.get()) return
+        announcing = true
+        // The receiving phone will dial this port back when he taps accept.
+        startListener()
+        val myAddrs = ownAddresses()
+        val myPort = listener?.localPort ?: port
+        waitingAccept = true
         Thread {
             try {
-                synchronized(writeLock) { l.sendOffer(sendNames.zip(sendSizes) { n, s -> Offer(n, s) }) }
+                try {
+                    synchronized(writeLock) {
+                        l.sendOffer(myAddrs, myPort, sendNames.zip(sendSizes) { n, s -> Offer(n, s) })
+                    }
+                } catch (e: Exception) {
+                    // A stale socket must not kill the offer: the receiving
+                    // phone can still dial back to the address above.
+                }
                 phase = "offering"
                 var waited = 0
-                while (decision == null && waited < 120_000) {
-                    Thread.sleep(150)
+                while (waited < OFFER_WAIT_MS) {
+                    if (serving.get()) return@Thread
+                    if (decision == false) {
+                        waitingAccept = false
+                        error = "الطرف التاني رفض الملفات"
+                        phase = "error"
+                        return@Thread
+                    }
+                    if (decision == true) {
+                        if (serving.compareAndSet(false, true)) {
+                            waitingAccept = false
+                            startSendingOn(l)
+                        }
+                        return@Thread
+                    }
+                    try {
+                        Thread.sleep(150)
+                    } catch (e: InterruptedException) {
+                        return@Thread
+                    }
                     waited += 150
                 }
-                val accepted = decision ?: false
-                if (!accepted) {
-                    error = "الطرف التاني رفض الملفات"
+                waitingAccept = false
+                if (!serving.get()) {
+                    error = "الجهاز التاني ماردّش — سيبه على شاشة الاستقبال ودوس «قبول» هناك، أو ابعت تاني"
                     phase = "error"
-                    return@Thread
                 }
+            } finally {
+                announcing = false
+            }
+        }.also {
+            it.isDaemon = true
+            it.start()
+        }
+    }
+
+    /** Streams the files over whichever connection won: dial-back or old socket. */
+    private fun startSendingOn(l: Link) {
+        Thread {
+            try {
                 phase = "sending"
                 lastTick = System.currentTimeMillis()
                 lastBytes = 0
@@ -866,22 +1026,87 @@ class TransferSession(private val ctx: Context) {
                 }
                 phase = "done"
             } catch (e: Exception) {
-                link = null
+                if (link === l) link = null
                 if (phase != "cancelled") {
                     error = "الإرسال وقف: ${e.message ?: "خطأ"}"
                     phase = "error"
                 }
             }
-        }.start()
+        }.also {
+            it.isDaemon = true
+            it.start()
+        }
+    }
+
+    /**
+     * The receiving phone accepted and dialled us back. This is the connection
+     * that carries the files, so a dead offer socket cannot stop the transfer.
+     */
+    private fun handlePull(socket: Socket) {
+        var l: Link? = null
+        try {
+            socket.tcpNoDelay = true
+            socket.soTimeout = 15_000
+            val conn = Link.fromSocket(socket)
+            l = conn
+            conn.sendHello(myName, instanceId)
+            val name = conn.readHello()
+            val id = conn.readHelloId()
+            if (id == instanceId) {
+                conn.close()
+                return
+            }
+            socket.soTimeout = 0
+            val command = conn.readCommand()
+            if (command != "PULL" && command != "ACCEPT") {
+                conn.close()
+                return
+            }
+            if (!serving.compareAndSet(false, true)) {
+                conn.close()
+                return
+            }
+            waitingAccept = false
+            decision = true
+            if (name.isNotBlank()) peerName = name
+            val old = link
+            link = conn
+            try {
+                old?.close()
+            } catch (e: Exception) {
+                // ignore
+            }
+            startSendingOn(conn)
+        } catch (e: Exception) {
+            try {
+                l?.close()
+            } catch (ignored: Exception) {
+                // ignore
+            }
+            try {
+                socket.close()
+            } catch (ignored: Exception) {
+                // ignore
+            }
+            // Keep waiting: he can still accept over the original socket.
+        }
     }
 
     private fun startReading() {
         val l = link ?: return
+        startReadingOn(l)
+    }
+
+    private fun startReadingOn(l: Link) {
         Thread {
             try {
                 l.receiveLoop(
                     File(ctx.filesDir, "files/in"),
-                    onOffer = { list ->
+                    onOffer = { addrs, theirPort, list ->
+                        // Where the offer came from is what accept dials back to.
+                        offerAddrs = (addrs.filter { it.isNotBlank() } +
+                            listOfNotNull(l.remoteAddress)).distinct()
+                        offerPort = if (theirPort > 0) theirPort else port
                         offers = list
                         bytesTotal = list.sumOf { it.size }
                         phase = "offered"
@@ -897,23 +1122,47 @@ class TransferSession(private val ctx: Context) {
                     onChat = { text -> addIncoming(text) },
                     onAck = { }
                 )
-                if (phase == "receiving") {
+                if (link === l && (phase == "receiving" || phase == "pulling")) {
                     phase = "done"
                     lastReceived = "اتسلمت"
                 }
             } catch (e: Exception) {
-                link = null
-                if (phase != "cancelled") {
-                    error = "الاستقبال وقف: ${e.message ?: "خطأ"}"
-                    phase = "error"
+                // A connection replaced by a dial-back must not clobber the new one.
+                if (link === l) {
+                    link = null
+                    if (phase != "cancelled") {
+                        error = "الاستقبال وقف: ${e.message ?: "خطأ"}"
+                        phase = "error"
+                    }
                 }
             }
-            if (phase != "done" && phase != "offered" && phase != "receiving") link = null
+            if (link === l && phase != "done" && phase != "offered" && phase != "receiving") link = null
         }.start()
     }
 
+    /**
+     * «قبول». The receiving phone dials the sender back at the address carried
+     * by the offer and pulls the files on that fresh connection, so a dropped
+     * or timed-out offer socket can never kill the transfer. If the dial-back
+     * fails it says so, and it still falls back to the socket the offer came on.
+     */
     fun accept() {
-        val l = link
+        if (phase == "pulling" || phase == "receiving") return
+        error = null
+        val addrs = offerAddrs.filter { it.isNotBlank() }
+        val targetPort = if (offerPort > 0) offerPort else port
+        if (addrs.isNotEmpty()) {
+            phase = "pulling"
+            hsNote = "بفتح الاتصال بالجهاز التاني…"
+            Thread {
+                dialBack(addrs, targetPort)
+            }.also {
+                it.isDaemon = true
+                it.start()
+            }
+            return
+        }
+        val l = liveLink()
         if (l == null) {
             // Never a dead button: say why nothing happened.
             error = "مفيش اتصال دلوقتي — خلّي الجهاز التاني يبعت تاني وسيب الشاشتين مفتوحين"
@@ -921,12 +1170,62 @@ class TransferSession(private val ctx: Context) {
         }
         try {
             synchronized(writeLock) { l.sendDecision(true) }
-            error = null
             phase = "receiving"
         } catch (e: Exception) {
             error = "مش قادر أرد على الجهاز التاني: ${e.message ?: "خطأ"} — جرّب تاني"
-            link = null
+            if (link === l) link = null
         }
+    }
+
+    private fun dialBack(addrs: List<String>, targetPort: Int) {
+        var last = ""
+        for (addr in addrs) {
+            try {
+                val s = Socket()
+                s.connect(InetSocketAddress(addr, targetPort), 4000)
+                s.tcpNoDelay = true
+                s.soTimeout = 15_000
+                val conn = Link.fromSocket(s)
+                conn.sendHello(myName, instanceId)
+                val name = conn.readHello()
+                val id = conn.readHelloId()
+                if (id == instanceId) {
+                    conn.close()
+                    last = "نفس الجهاز"
+                    continue
+                }
+                s.soTimeout = 0
+                conn.sendPull()
+                val old = link
+                link = conn
+                if (name.isNotBlank()) peerName = name
+                try {
+                    old?.close()
+                } catch (e: Exception) {
+                    // ignore
+                }
+                hsNote = "اتصلت بالجهاز التاني — بستنى الملفات…"
+                startReadingOn(conn)
+                return
+            } catch (e: Exception) {
+                last = e.message ?: e.javaClass.simpleName
+            }
+        }
+        // Dial-back failed: the connection the offer came on can still carry it.
+        val l = liveLink()
+        if (l != null) {
+            try {
+                synchronized(writeLock) { l.sendDecision(true) }
+                hsNote = "بستنى الملفات…"
+                phase = "receiving"
+                return
+            } catch (e: Exception) {
+                last = e.message ?: last
+            }
+        }
+        error = "مش قادر أوصل للجهاز التاني على ${addrs.joinToString(" / ")}:$targetPort ($last) — خلّي الجهازين على نفس الشبكة وجرّب تاني"
+        hsNote = null
+        phase = "offered"
     }
 
     fun reject() {
@@ -966,7 +1265,13 @@ class TransferSession(private val ctx: Context) {
         }
         link = null
         decision = null
-        prober.stop()
+        waitingAccept = false
+        serving.set(false)
+        announcing = false
+        offerAddrs = emptyList()
+        offerPort = 0
+        hotspotFailed = false
+        stopShouting()
         responder.stop()
         try {
             listener?.close()
@@ -995,7 +1300,7 @@ class TransferSession(private val ctx: Context) {
     }
 
     fun shutdown() {
-        prober.stop()
+        stopShouting()
         responder.stop()
         stopDiscovery()
         close()

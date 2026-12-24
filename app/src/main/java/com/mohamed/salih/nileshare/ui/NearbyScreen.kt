@@ -35,6 +35,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -126,7 +128,7 @@ fun NearbyScreen(
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         val error = session.error
-        val live = session.phase in setOf("connected", "offered", "offering", "sending", "receiving", "done")
+        val live = session.phase in setOf("connected", "offered", "offering", "pulling", "sending", "receiving", "done")
         if (error != null && !live) {
             GlassCard(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 Text(error, style = MaterialTheme.typography.bodySmall, color = p.accent2)
@@ -272,6 +274,7 @@ fun NearbyScreen(
                         }
                     )
                     HotspotProgress(session)
+                    if (session.hotspotFailed || !sending) SameWifiCard(session)
                     Spacer(Modifier.height(12.dp))
                     if (sending) {
                         // The scan entry point must exist on this pane too, or a
@@ -340,6 +343,12 @@ fun NearbyScreen(
                         Spacer(Modifier.height(8.dp))
                         Text(failure, style = MaterialTheme.typography.bodySmall, color = p.accent2)
                     }
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "لما تدوس «قبول» التطبيق هيفتح اتصال جديد بالجهاز التاني بنفسه ويستلم عليه — مش محتاج تسيب الشاشة دي على حالها.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = p.textDim
+                    )
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { session.accept() }) { Text("قبول") }
@@ -352,12 +361,37 @@ fun NearbyScreen(
                 GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                     Text("بيستنى الجهاز التاني يقبل…", style = MaterialTheme.typography.titleSmall, color = p.accent)
                     Text(
-                        "افتح شاشة الاستقبال على الجهاز التاني ودوس «قبول» — الملفات هتبدأ تتحول على طول.",
+                        "افتح شاشة الاستقبال على الجهاز التاني ودوس «قبول». الاتصال فاضل مفتوح ومستني لحد ١٠ دقايق.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = p.textDim
+                    )
+                    Text(
+                        "العنوان اللي بيتصل عليه: ${session.ownAddresses().joinToString(" / ").ifBlank { "—" }}:${session.port}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = p.textDim
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(onClick = { session.cancel(); onDone() }) { Text("إلغاء") }
+                }
+            }
+
+            "pulling" -> {
+                GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                    Text("بفتح الاتصال بالجهاز التاني…", style = MaterialTheme.typography.titleSmall, color = p.accent)
+                    Text(
+                        "قبلت الملفات، وبعمل اتصال جديد بالجهاز اللي بعتهم عشان الاستلام ما يقفش.",
                         style = MaterialTheme.typography.bodySmall,
                         color = p.textDim
                     )
                     Spacer(Modifier.height(10.dp))
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    val note = session.hsNote
+                    if (note != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(note, style = MaterialTheme.typography.bodySmall, color = p.textDim)
+                    }
                     Spacer(Modifier.height(10.dp))
                     OutlinedButton(onClick = { session.cancel(); onDone() }) { Text("إلغاء") }
                 }
@@ -420,6 +454,52 @@ fun NearbyScreen(
                 // only offers the way out, so nothing is printed twice.
                 TextButton(onClick = { session.retry() }) { Text("جرّب تاني") }
             }
+        }
+    }
+}
+
+/**
+ * The route that needs nothing from the ROM: both phones on the same Wi-Fi.
+ * Shown on the receive screen always, and on the send screen whenever the
+ * hotspot was refused, so there is always a way that works.
+ */
+@Composable
+private fun SameWifiCard(session: TransferSession) {
+    val p = LocalPalette.current
+    val mine = remember(session.phase, session.hsIp) { session.ownAddresses() }
+    GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Text(
+            if (session.hotspotFailed) "نقطة الاتصال مرفوضة — استخدم نفس شبكة الواي فاي" else "أسهل طريقة: نفس شبكة الواي فاي",
+            style = MaterialTheme.typography.titleSmall,
+            color = if (session.hotspotFailed) p.accent2 else p.accent
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "وصّل الجهازين على نفس شبكة الواي فاي (أي راوتر)، وسيب الشاشتين مفتوحتين — التطبيق هيلاقي الجهاز التاني لوحده من غير نقطة اتصال ولا إعدادات.",
+            style = MaterialTheme.typography.bodySmall,
+            color = p.textDim
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "عنوان الجهاز ده: ${mine.joinToString(" / ").ifBlank { "لسه مش متصل بشبكة" }} · بورت ${session.port}",
+            style = MaterialTheme.typography.labelSmall,
+            color = p.textDim
+        )
+        if (mine.isEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "مفيش شبكة واي فاي على الجهاز دلوقتي — وصّل الواي فاي الأول.",
+                style = MaterialTheme.typography.labelSmall,
+                color = p.accent2
+            )
+        }
+        if (session.hotspotFailed) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "لو مفيش راوتر، شغّل نقطة اتصال من إعدادات الجهاز التاني وادخلها من إعدادات الواي فاي هنا، وبعدها اكتب عنوانه في الخانة تحت.",
+                style = MaterialTheme.typography.labelSmall,
+                color = p.textDim
+            )
         }
     }
 }
@@ -696,6 +776,7 @@ private fun ScanPane(
 @Composable
 private fun HotspotProgress(session: TransferSession) {
     val p = LocalPalette.current
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val note = session.hsNote
     if (note != null) {
         Text(note, style = MaterialTheme.typography.bodySmall, color = p.accent)
@@ -706,7 +787,18 @@ private fun HotspotProgress(session: TransferSession) {
             Text("الشبكة: ${session.hsSsid}", style = MaterialTheme.typography.titleSmall, color = p.text)
             Text("كلمة السر: ${session.hsPass}", style = MaterialTheme.typography.bodyMedium, color = p.text)
             if (session.hsIp.isNotBlank()) {
-                Text("العنوان: ${session.hsIp}:${session.port}", style = MaterialTheme.typography.bodySmall, color = p.textDim)
+                // Copyable, so it can be typed on the other phone when the code
+                // carries something wrong.
+                SelectionContainer {
+                    Text(
+                        "العنوان: ${session.hsIp}:${session.port}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = p.text
+                    )
+                }
+                TextButton(onClick = { clipboard.setText(AnnotatedString("${session.hsIp}:${session.port}")) }) {
+                    Text("انسخ العنوان", color = p.accent)
+                }
             }
             Text(
                 if (session.listening) "جاهز للاستماع على بورت ${session.port}" else "بجهّز الاستماع…",
