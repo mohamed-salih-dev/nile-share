@@ -38,6 +38,7 @@ class TransferSession(private val ctx: Context) {
 
     private var hotspotHost: HotspotHost? = null
     private var hotspotGuest: HotspotGuest? = null
+    private var hotspotSuggestion: HotspotSuggestion? = null
 
     @Volatile
     private var discovering = false
@@ -471,18 +472,65 @@ class TransferSession(private val ctx: Context) {
     fun joinHotspot(ssid: String, pass: String, portOverride: Int? = null) {
         if (portOverride != null) port = portOverride
         error = null
-        if (Build.VERSION.SDK_INT < 29) {
-            error = "الاتصال بنقطة الاتصال محتاج أندرويد ١٠ أو أحدث"
-            return
-        }
-        if (WifiDirect.missing(ctx).isNotEmpty()) {
-            error = "محتاج صلاحية «الأجهزة القريبة» (وعلى أندرويد ١٢ وتحت صلاحية الموقع) الأول"
+        if (ssid.isBlank()) {
+            error = "اسم الشبكة فاضي"
             return
         }
         transport = Transport.HOTSPOT
         hsRole = "guest"
         phase = "hotspot"
-        hsNote = "أندرويد هيسألك مرة واحدة — دوس «اتصال» على شبكة $ssid"
+
+        // First choice: ask Android to auto-connect by suggestion. No dialog,
+        // and a different code path from the request that MIUI refused.
+        if (Build.VERSION.SDK_INT >= 29) {
+            hsNote = "بجرّب أدخل الشبكة من غير إعدادات…"
+            val sug = hotspotSuggestion ?: HotspotSuggestion(ctx).also { hotspotSuggestion = it }
+            sug.join(
+                ssid,
+                pass,
+                onState = { state -> hsNote = state },
+                onConnected = {
+                    val host = Hotspot.activeWifiGateway(ctx) ?: "192.168.43.1"
+                    hsNote = "اتصلت بالشبكة — بفتح الاتصال…"
+                    connectToAddress(host, portOverride)
+                },
+                onError = { suggestionError ->
+                    // Second choice: the system connect dialog, only now.
+                    hsNote = "بجرّب طريقة تانية — ممكن أندرويد يسألك مرة واحدة"
+                    val guest = hotspotGuest ?: HotspotGuest(ctx).also { hotspotGuest = it }
+                    guest.join(
+                        ssid,
+                        pass,
+                        onJoined = { network, hostIp ->
+                            hsIp = hostIp
+                            hsNote = "اتصلت بالشبكة — بفتح الاتصال…"
+                            Thread {
+                                try {
+                                    val socket = Socket()
+                                    try {
+                                        network.bindSocket(socket)
+                                    } catch (e: Exception) {
+                                        // best effort
+                                    }
+                                    socket.connect(InetSocketAddress(hostIp, port), 15_000)
+                                    attach(socket)
+                                } catch (e: Exception) {
+                                    error = "مش قادر أوصل للجهاز التاني: ${e.message ?: "خطأ"}"
+                                    hsNote = null
+                                }
+                            }.start()
+                        },
+                        onError = { msg ->
+                            error = "$suggestionError — $msg"
+                            hsNote = null
+                        }
+                    )
+                }
+            )
+            return
+        }
+
+        hsNote = "بتصل بالشبكة…"
         val guest = hotspotGuest ?: HotspotGuest(ctx).also { hotspotGuest = it }
         guest.join(
             ssid,
@@ -509,6 +557,7 @@ class TransferSession(private val ctx: Context) {
             onError = { msg ->
                 error = msg
                 hsNote = null
+                if (msg.contains("صلاحية")) needsPermission = true
             }
         )
     }
@@ -558,6 +607,8 @@ class TransferSession(private val ctx: Context) {
     }
 
     fun stopHotspot() {
+        hotspotSuggestion?.forget()
+        hotspotSuggestion = null
         hotspotHost?.stop()
         hotspotHost = null
         hotspotGuest?.stop()

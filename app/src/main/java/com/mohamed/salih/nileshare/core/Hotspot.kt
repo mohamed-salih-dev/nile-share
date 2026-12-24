@@ -6,6 +6,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.wifi.WifiManager
+import android.net.wifi.WifiNetworkSuggestion
 import android.net.wifi.WifiNetworkSpecifier
 import android.os.Build
 import android.os.Handler
@@ -71,6 +72,22 @@ object Hotspot {
     }
 
     fun supported(): Boolean = Build.VERSION.SDK_INT >= 26
+
+    /** The gateway of the Wi-Fi network we are actually on: the hotspot host. */
+    fun activeWifiGateway(ctx: Context): String? = try {
+        val cm = ctx.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        val network = cm?.activeNetwork
+        val lp = network?.let { cm?.getLinkProperties(it) }
+        val iface = lp?.interfaceName ?: ""
+        if (iface.startsWith("wlan") || iface.startsWith("ap")) {
+            lp?.routes?.firstOrNull { it.isDefaultRoute }?.gateway?.hostAddress
+                ?: lp?.dhcpServerAddress?.hostAddress
+        } else {
+            null
+        }
+    } catch (e: Throwable) {
+        null
+    }
 }
 
 /** One phone opens the hotspot and waits for the other one to dial in. */
@@ -137,6 +154,93 @@ class HotspotHost(private val ctx: Context) {
         WifiManager.LocalOnlyHotspotCallback.ERROR_INCOMPATIBLE_MODE -> "الواي فاي في وضع مش متوافق — اقفل الواي فاي وجرّب تاني"
         WifiManager.LocalOnlyHotspotCallback.ERROR_TETHERING_DISALLOWED -> "الجهاز أو الروم مانع تشغيل نقطة الاتصال"
         else -> "نقطة الاتصال ما اشتغلتش (كود $reason)"
+    }
+}
+
+/**
+ * Joins the hotspot without any system dialog: Android's network-suggestion API
+ * lets an app ask the platform to auto-connect to a known network. It is a
+ * different code path from WifiNetworkSpecifier, which some ROMs refuse.
+ */
+class HotspotSuggestion(private val ctx: Context) {
+
+    private val wifi = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+    private var suggestion: WifiNetworkSuggestion? = null
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    fun join(
+        ssid: String,
+        pass: String,
+        onState: (String) -> Unit,
+        onConnected: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val w = wifi ?: run {
+            onError("الجهاز مش بيدعم اقتراح الشبكات")
+            return
+        }
+        if (ssid.isBlank()) {
+            onError("اسم الشبكة فاضي")
+            return
+        }
+        val s = WifiNetworkSuggestion.Builder()
+            .setSsid(ssid)
+            .apply { if (pass.isNotBlank()) setWpa2Passphrase(pass) }
+            .build()
+        suggestion = s
+        onState("بطلب من أندرويد يدخل على الشبكة…")
+        val status = try {
+            w.addNetworkSuggestions(listOf(s))
+        } catch (e: SecurityException) {
+            onError("أندرويد رفض اقتراح الشبكة — الصلاحية ناقصة")
+            return
+        } catch (e: Throwable) {
+            onError("مش قادر أقترح الشبكة: ${e.message ?: "خطأ"}")
+            return
+        }
+        if (status != WifiManager.STATUS_NETWORK_SUGGESTIONS_SUCCESS) {
+            onError(
+                when (status) {
+                    WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_ADD_DUPLICATE -> "الشبكة مضافة قبل كده — بستنى الاتصال"
+                    WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_ADD_EXCEEDS_MAX_PER_APP -> "عدد الشبكات المحفوظة كتير"
+                    WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_APP_DISALLOWED -> "أندرويد مانع التطبيق من اقتراح شبكات"
+                    else -> "أندرويد ما قبلش اقتراح الشبكة (كود $status)"
+                }
+            )
+            if (status != WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_ADD_DUPLICATE) return
+        }
+        Thread {
+            onState("بستنى أندرويد يدخل على الشبكة…")
+            val deadline = System.currentTimeMillis() + 25_000
+            while (System.currentTimeMillis() < deadline) {
+                try {
+                    @Suppress("DEPRECATION")
+                    val current = w.connectionInfo?.ssid?.trim('"') ?: ""
+                    if (current == ssid) {
+                        onState("اتصلت بالشبكة")
+                        onConnected()
+                        return@Thread
+                    }
+                } catch (e: Throwable) {
+                    // keep waiting
+                }
+                try {
+                    Thread.sleep(700)
+                } catch (e: InterruptedException) {
+                    return@Thread
+                }
+            }
+            onError("أندرويد ما دخلش الشبكة لوحده — جرّب زر الاتصال المباشر")
+        }.also { it.isDaemon = true; it.start() }
+    }
+
+    fun forget() {
+        try {
+            suggestion?.let { wifi?.removeNetworkSuggestions(listOf(it)) }
+        } catch (e: Throwable) {
+            // ignore
+        }
+        suggestion = null
     }
 }
 

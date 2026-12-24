@@ -233,10 +233,13 @@ fun NearbyScreen(
                             if (parsed != null) {
                                 ssidInput = parsed.ssid
                                 passInput = parsed.pass
-                                if (parsed.ip.isNotBlank()) {
-                                    addressInput = parsed.ip
-                                    // Straight to a TCP dial: no platform
-                                    // network request, no permission.
+                                if (parsed.ip.isNotBlank()) addressInput = parsed.ip
+                                // In-app join: Android's network suggestion first
+                                // (no dialog), then the system dialog if it refuses,
+                                // then the plain dial. All inside the app.
+                                if (parsed.ssid.isNotBlank()) {
+                                    session.joinHotspot(parsed.ssid, parsed.pass, parsed.port)
+                                } else if (parsed.ip.isNotBlank()) {
                                     session.connectToAddress(parsed.ip, parsed.port)
                                 } else {
                                     session.showScanWithoutAddress()
