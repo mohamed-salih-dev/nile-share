@@ -105,8 +105,8 @@ fun NearbyScreen(
             lastAutoJoin = tick
             // Carry on exactly where he was, without asking for another tap.
             when {
-                session.hsRole == "guest" && ssidInput.isNotBlank() ->
-                    session.joinHotspot(ssidInput.trim(), passInput)
+                session.hsRole == "guest" && addressInput.isNotBlank() ->
+                    session.connectToAddress(addressInput, session.port)
                 session.phase == "hotspot" && session.hsRole == "host" && session.hsSsid.isBlank() ->
                     session.startHotspotHost()
                 session.phase == "idle" || session.phase == "discovering" ->
@@ -233,8 +233,14 @@ fun NearbyScreen(
                             if (parsed != null) {
                                 ssidInput = parsed.ssid
                                 passInput = parsed.pass
-                                addressInput = parsed.ip.ifBlank { addressInput }
-                                session.joinHotspot(parsed.ssid, parsed.pass, parsed.port)
+                                if (parsed.ip.isNotBlank()) {
+                                    addressInput = parsed.ip
+                                    // Straight to a TCP dial: no platform
+                                    // network request, no permission.
+                                    session.connectToAddress(parsed.ip, parsed.port)
+                                } else {
+                                    session.showScanWithoutAddress()
+                                }
                             }
                         },
                         onScanCancel = { scanning = false },

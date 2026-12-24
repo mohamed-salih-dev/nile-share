@@ -518,22 +518,41 @@ class TransferSession(private val ctx: Context) {
      * he joins the hotspot from the phone's own Wi-Fi settings, then types the
      * address shown on the other screen.
      */
-    fun connectToAddress(ip: String) {
+    /**
+     * The whole connect path in one call: a plain TCP socket to an address.
+     * No requestNetwork, no WifiNetworkSpecifier, no runtime permission and no
+     * system dialog. If the phone is not on the other phone's network yet, the
+     * message says to join it from the Wi-Fi panel first.
+     */
+    fun connectToAddress(ip: String, portOverride: Int? = null) {
         val host = ip.trim().ifBlank { "192.168.43.1" }
         error = null
         transport = Transport.HOTSPOT
         hsRole = "guest"
         phase = "hotspot"
         hsIp = host
-        hsNote = "بتصل بـ $host…"
+        val wanted = portOverride ?: port
+        hsNote = "بتصل بـ $host:$wanted…"
         Thread {
-            try {
-                val socket = Socket()
-                socket.connect(InetSocketAddress(host, port), 15_000)
-                attach(socket)
-            } catch (e: Exception) {
-                error = "مش قادر أوصل على $host — اتأكد إنك متصل بشبكة الجهاز التاني"
+            var socket: Socket? = null
+            var lastError = ""
+            for (candidate in listOf(wanted) + (Hotspot.PORT..(Hotspot.PORT + 5)).filter { it != wanted }) {
+                try {
+                    val s = Socket()
+                    s.connect(InetSocketAddress(host, candidate), 6_000)
+                    socket = s
+                    port = candidate
+                    break
+                } catch (e: Exception) {
+                    lastError = e.message ?: e.javaClass.simpleName
+                }
+            }
+            val s = socket
+            if (s == null) {
+                error = "مش قادر أوصل على $host — ادخل شبكة الجهاز التاني من إعدادات الواي فاي الأول، وبعدها جرّب تاني ($lastError)"
                 hsNote = null
+            } else {
+                attach(s)
             }
         }.start()
     }
@@ -659,6 +678,13 @@ class TransferSession(private val ctx: Context) {
             it.isDaemon = true
             it.start()
         }
+    }
+
+    /** The code carried no address: say so instead of failing silently. */
+    fun showScanWithoutAddress() {
+        error = "الكود مفيهوش عنوان — امسحه تاني من شاشة الاستقبال، أو اكتب العنوان اللي عليها هنا"
+        hsRole = ""
+        phase = "discovering"
     }
 
     /** Retry from the error screen: clean state, then search again. */
