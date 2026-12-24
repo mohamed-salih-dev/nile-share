@@ -96,6 +96,14 @@ class TransferSession(private val ctx: Context) {
         private set
     var port by mutableStateOf(Hotspot.PORT)
         private set
+
+    /** True once the server socket is actually bound and accepting. */
+    var listening by mutableStateOf(false)
+        private set
+
+    /** Result of the on-device socket test, shown in the details panel. */
+    var selfTest by mutableStateOf<String?>(null)
+        private set
     var hsNote by mutableStateOf<String?>(null)
         private set
 
@@ -256,6 +264,7 @@ class TransferSession(private val ctx: Context) {
                 val bound = server ?: throw IllegalStateException("مفيش بورت فاضي")
                 port = chosen
                 listener = bound
+                listening = true
                 while (true) {
                     val s = try {
                         bound.accept()
@@ -274,8 +283,9 @@ class TransferSession(private val ctx: Context) {
                     attach(s)
                 }
             } catch (e: Exception) {
-                // port already taken by an earlier attempt: nothing to do
+                listening = false
             }
+            listening = false
         }.also {
             it.isDaemon = true
             it.start()
@@ -611,6 +621,44 @@ class TransferSession(private val ctx: Context) {
                 connecting = false
             }
         }.start()
+    }
+
+    /**
+     * Proves the socket layer works on this phone: binds a server on a free
+     * port, connects to it over loopback and exchanges one message. If this
+     * fails, the transfer cannot work and the message says why.
+     */
+    fun runSelfTest() {
+        selfTest = "بختبر…"
+        Thread {
+            var server: ServerSocket? = null
+            var client: Socket? = null
+            var accepted: Socket? = null
+            try {
+                server = ServerSocket(0)
+                server.reuseAddress = true
+                val testPort = server.localPort
+                client = Socket()
+                client.connect(InetSocketAddress("127.0.0.1", testPort), 4000)
+                accepted = server.accept()
+                accepted.soTimeout = 4000
+                val out = java.io.DataOutputStream(client.getOutputStream())
+                val inp = java.io.DataInputStream(accepted.getInputStream())
+                out.writeUTF("PING")
+                out.flush()
+                val got = inp.readUTF()
+                selfTest = if (got == "PING") "السوكيت شغال على بورت $testPort" else "رد غير متوقع: $got"
+            } catch (e: Exception) {
+                selfTest = "فشل: ${e.message ?: e.javaClass.simpleName}"
+            } finally {
+                try { accepted?.close() } catch (e: Exception) { }
+                try { client?.close() } catch (e: Exception) { }
+                try { server?.close() } catch (e: Exception) { }
+            }
+        }.also {
+            it.isDaemon = true
+            it.start()
+        }
     }
 
     /** Retry from the error screen: clean state, then search again. */

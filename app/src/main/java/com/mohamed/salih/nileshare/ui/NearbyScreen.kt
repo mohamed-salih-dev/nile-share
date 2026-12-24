@@ -149,6 +149,11 @@ fun NearbyScreen(
                         )
                         Spacer(Modifier.height(10.dp))
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(10.dp))
+                        StepRow("١. الصلاحيات", missing.isEmpty(), p)
+                        StepRow("٢. البحث عن أجهزة", session.peers.isNotEmpty(), p)
+                        StepRow("٣. الاتصال", session.phase == "connecting" || session.phase == "linking", p)
+                        StepRow("٤. الإرسال", session.phase == "sending" || session.phase == "offering", p)
                         if (!session.p2pEnabled) {
                             Spacer(Modifier.height(6.dp))
                             Text(
@@ -374,6 +379,19 @@ fun NearbyScreen(
 }
 
 @Composable
+private fun StepRow(label: String, done: Boolean, p: AppPalette) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            if (done) "✔" else "•",
+            style = MaterialTheme.typography.bodySmall,
+            color = if (done) p.accent2 else p.textDim
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(label, style = MaterialTheme.typography.bodySmall, color = if (done) p.text else p.textDim)
+    }
+}
+
+@Composable
 private fun LocationGate(
     permMissing: List<String>,
     locationOn: Boolean,
@@ -461,6 +479,19 @@ private fun ConnectionDetails(session: TransferSession) {
                 style = MaterialTheme.typography.labelSmall,
                 color = p.textDim
             )
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = { session.runSelfTest() }, modifier = Modifier.fillMaxWidth()) {
+                Text("اختبر الاتصال على الجهاز ده")
+            }
+            val test = session.selfTest
+            if (test != null) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "نتيجة الاختبار: $test",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (test.startsWith("السوكيت")) p.accent2 else p.accent
+                )
+            }
         }
     }
 }
@@ -481,6 +512,7 @@ private fun ScanPane(
     onJoin: () -> Unit
 ) {
     val p = LocalPalette.current
+    val ctx = LocalContext.current
     Spacer(Modifier.height(6.dp))
     Row(
         Modifier.fillMaxWidth().padding(vertical = 10.dp),
@@ -536,10 +568,43 @@ private fun ScanPane(
             HorizontalDivider(color = p.cardBorder)
             Spacer(Modifier.height(10.dp))
             Text(
-                "أو لو دخلت الشبكة من إعدادات الواي فاي بنفسك: اكتب عنوان الجهاز اللي على الشاشة التانية.",
+                "الطريقة اليدوية — بتشتغل على أي جهاز:",
+                style = MaterialTheme.typography.titleSmall,
+                color = p.accent
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "١. افتح إعدادات الواي فاي من الزر تحت.\n" +
+                    "٢. اختار الشبكة اللي مكتوبة على شاشة الاستقبال، واكتب كلمة السر اللي جنبها.\n" +
+                    "٣. ارجع هنا، واكتب العنوان اللي على شاشة الاستقبال، واضغط «اتصل بالعنوان».",
                 style = MaterialTheme.typography.bodySmall,
                 color = p.textDim
             )
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = {
+                safeLaunch({ }) {
+                    val opened = if (Build.VERSION.SDK_INT >= 29) {
+                        try {
+                            ctx.startActivity(
+                                Intent(Settings.Panel.ACTION_WIFI).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                            true
+                        } catch (e: Exception) {
+                            false
+                        }
+                    } else {
+                        false
+                    }
+                    if (!opened) {
+                        ctx.startActivity(
+                            Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                }
+            }, modifier = Modifier.fillMaxWidth()) {
+                Text("افتح إعدادات الواي فاي")
+            }
+            Spacer(Modifier.height(10.dp))
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = address,
@@ -571,6 +636,11 @@ private fun HotspotProgress(session: TransferSession) {
             if (session.hsIp.isNotBlank()) {
                 Text("العنوان: ${session.hsIp}:${session.port}", style = MaterialTheme.typography.bodySmall, color = p.textDim)
             }
+            Text(
+                if (session.listening) "جاهز للاستماع على بورت ${session.port}" else "بجهّز الاستماع…",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (session.listening) p.accent2 else p.textDim
+            )
             Spacer(Modifier.height(12.dp))
             if (session.hsIp.isBlank()) {
                 Text("بستنى عنوان الشبكة…", style = MaterialTheme.typography.bodySmall, color = p.accent)
