@@ -22,14 +22,17 @@ data class Offer(val name: String, val size: Long)
  *   FILE <name><size><raw bytes> | CHAT <text> | DONE | BYE
  */
 class Link private constructor(
-    private val socket: Socket,
-    inputStream: java.io.InputStream? = null
+    private val socket: Socket?,
+    inputStream: java.io.InputStream? = null,
+    outputStream: java.io.OutputStream? = null
 ) {
 
     private val input = DataInputStream(
-        if (inputStream != null) BufferedInputStream(inputStream) else BufferedInputStream(socket.getInputStream())
+        if (inputStream != null) BufferedInputStream(inputStream) else BufferedInputStream(socket!!.getInputStream())
     )
-    private val output = DataOutputStream(BufferedOutputStream(socket.getOutputStream()))
+    private val output = DataOutputStream(
+        BufferedOutputStream(outputStream ?: socket!!.getOutputStream())
+    )
 
     @Volatile var paused = false
     @Volatile var cancelled = false
@@ -41,7 +44,7 @@ class Link private constructor(
      */
     val remoteAddress: String?
         get() = try {
-            socket.inetAddress?.hostAddress
+            socket?.inetAddress?.hostAddress
         } catch (e: Exception) {
             null
         }
@@ -49,7 +52,8 @@ class Link private constructor(
     /** False once the peer or this end has closed the socket. */
     val alive: Boolean
         get() = try {
-            socket.isConnected && !socket.isClosed && !socket.isInputShutdown && !socket.isOutputShutdown
+            val s = socket ?: return true
+            s.isConnected && !s.isClosed && !s.isInputShutdown && !s.isOutputShutdown
         } catch (e: Exception) {
             false
         }
@@ -83,6 +87,10 @@ class Link private constructor(
 
         /** Same, when the first bytes were already read (and pushed back). */
         fun fromStreams(socket: Socket, input: java.io.InputStream): Link = Link(socket, input)
+
+        /** For tests: a link over plain streams, with no socket at all. */
+        fun forStreams(input: java.io.InputStream, output: java.io.OutputStream): Link =
+            Link(null, input, output)
 
         fun joinOn(network: Network, host: String, port: Int, timeoutMs: Int = 20_000): Link {
             val s = Socket()
@@ -259,7 +267,8 @@ class Link private constructor(
 
     fun close() {
         try {
-            socket.close()
+            socket?.close()
+            output.close()
         } catch (e: Exception) {
             // ignore
         }

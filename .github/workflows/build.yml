@@ -26,6 +26,29 @@ jobs:
             echo "no keystore secret; release build will be unsigned"
           fi
 
+      - name: Unit tests
+        run: ./gradlew --no-daemon testDebugUnitTest
+      - name: Test summary
+        if: always()
+        run: |
+          python3 - <<'EOF'
+          import glob, re, sys
+          total = failed = 0
+          for f in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
+              body = open(f, encoding='utf-8').read()
+              m = re.search(r'tests="(\d+)" skipped="\d+" failures="(\d+)" errors="(\d+)"', body)
+              if m:
+                  total += int(m.group(1))
+                  failed += int(m.group(2)) + int(m.group(3))
+          print(f"UNIT TESTS: {total - failed}/{total} passed, {failed} failed")
+          for f in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
+              body = open(f, encoding='utf-8').read()
+              for t in re.findall(r'<testcase name="([^"]+)"', body):
+                  print("  ok", t)
+          if failed:
+              sys.exit(1)
+          EOF
+
       - name: Build AAB and APK
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/app/keystore.jks

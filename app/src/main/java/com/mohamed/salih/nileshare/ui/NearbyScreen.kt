@@ -2,6 +2,14 @@ package com.mohamed.salih.nileshare.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,6 +50,11 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
@@ -138,74 +151,124 @@ fun NearbyScreen(
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        var advanced by remember { mutableStateOf(false) }
         val error = session.error
         val live = session.phase in setOf("connected", "offered", "offering", "pulling", "sending", "receiving", "done")
-        if (error != null && !live) {
-            // One small line, as in his design. The layout underneath stays.
-            Text(
-                error,
-                style = MaterialTheme.typography.labelSmall,
-                color = p.accent2,
-                maxLines = 3,
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
-            )
+        val wifiOn = WifiDirect.wifiOn(ctx)
+
+        // One short changing line, never a form.
+        val stage = when (session.phase) {
+            "idle", "discovering" -> if (sending) "بدور على الجهاز التاني…" else "بجهز الاستقبال…"
+            "hotspot" -> if (session.hsRole == "host") "جاهز للاستقبال — سيب الشاشة دي مفتوحة"
+                         else "بدخل شبكة الجهاز التاني…"
+            "connected" -> "اتصلنا — بستنى الرد"
+            "pulling" -> "بفتح الاتصال…"
+            "offering" -> "مستني الجهاز التاني يقبل…"
+            "sending" -> "بيبعت…"
+            "receiving" -> "بيستقبل…"
+            "done" -> "خلص"
+            else -> ""
         }
 
-        when (session.phase) {
-            "idle", "discovering" -> {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                    HeroGlobe(active = true)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            HeroGlobe(active = session.phase !in setOf("done", "error"))
+            if (stage.isNotBlank()) {
+                Text(
+                    stage,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = p.accent,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (error != null && !live) {
+                Text(
+                    error,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = p.accent2,
+                    maxLines = 3,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                )
+            }
+
+            when (session.phase) {
+                "offered" -> {
+                    Spacer(Modifier.height(10.dp))
                     GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                         Text(
-                            "بيدور على الجهاز التاني…",
+                            "${session.peerName} عايز يبعتلك ${session.offers.size} ملف",
                             style = MaterialTheme.typography.titleSmall,
-                            color = p.accent
+                            color = p.text
                         )
+                        session.offers.take(5).forEach {
+                            Text("• ${it.name} — ${human(it.size)}", style = MaterialTheme.typography.bodySmall, color = p.textDim)
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { session.accept() }, modifier = Modifier.weight(1f)) {
+                                Text("قبول", color = androidx.compose.ui.graphics.Color.White)
+                            }
+                            OutlinedButton(onClick = { session.reject(); onDone() }, modifier = Modifier.weight(1f)) {
+                                Text("رفض")
+                            }
+                        }
+                    }
+                }
+
+                "sending", "receiving" -> {
+                    Spacer(Modifier.height(10.dp))
+                    val total = if (session.bytesTotal > 0) session.bytesTotal else 1
+                    val frac = (session.bytesDone.toFloat() / total).coerceIn(0f, 1f)
+                    GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                        LinearProgressIndicator(progress = { frac }, modifier = Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(8.dp))
                         Text(
-                            "سيب الجهاز التاني على شاشة الاستقبال وقريب منك، والاتصال هيتعمل لوحده.",
+                            "${(frac * 100).toInt()}% · ${human(session.bytesDone)} من ${human(session.bytesTotal)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = p.textDim
                         )
-                        Spacer(Modifier.height(10.dp))
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                        Spacer(Modifier.height(10.dp))
-                        StepRow("١. الصلاحيات", missing.isEmpty(), p)
-                        StepRow("٢. البحث عن أجهزة", session.peers.isNotEmpty(), p)
-                        StepRow("٣. الاتصال", session.phase == "connecting" || session.phase == "linking", p)
-                        StepRow("٤. الإرسال", session.phase == "sending" || session.phase == "offering", p)
-                        if (!session.p2pEnabled) {
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                "Wi-Fi Direct مقفول على الجهاز — بندوّر على الشبكة المحلية بدلًا منه.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = p.accent2
-                            )
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedButton(onClick = { session.cancel(); onDone() }, modifier = Modifier.fillMaxWidth()) {
+                            Text("إنهاء الجلسة")
                         }
                     }
+                }
 
-                    LocationGate(
-                        permMissing = missing,
-                        locationOn = locationOn,
-                        onAsk = { permLauncher.launch(missing.toTypedArray()) }
-                    )
-                    if (!WifiDirect.wifiOn(ctx)) {
-                        GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                            Text(
-                                "الواي فاي مقفول، والبحث عن الأجهزة القريبة محتاجه.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = p.textDim
-                            )
-                            Spacer(Modifier.height(10.dp))
-                            Button(onClick = {
+                "done" -> {
+                    Spacer(Modifier.height(10.dp))
+                    GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                        Text("خلص — ${human(session.bytesDone)} اتنقلوا", style = MaterialTheme.typography.titleSmall, color = p.accent2)
+                        Spacer(Modifier.height(12.dp))
+                        Button(onClick = { session.reset(); onDone() }, modifier = Modifier.fillMaxWidth()) {
+                            Text("تمام", color = androidx.compose.ui.graphics.Color.White)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(onClick = { session.reset() }, modifier = Modifier.fillMaxWidth()) {
+                            Text("ابعت حاجة تانية")
+                        }
+                    }
+                }
+
+                else -> {
+                    // Everything automatic: one progress line and one way out.
+                    Spacer(Modifier.height(12.dp))
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(12.dp))
+                    if (missing.isNotEmpty() || !locationOn) {
+                        LocationGate(
+                            permMissing = missing,
+                            locationOn = locationOn,
+                            onAsk = { permLauncher.launch(missing.ifEmpty { WifiDirect.permissions().toList() }.toTypedArray()) }
+                        )
+                    }
+                    if (!wifiOn) {
+                        Button(
+                            onClick = {
                                 safeLaunch({ }) {
-                                    // Android does not let an app switch the radio
-                                    // on; the panel is the closest allowed step.
                                     val opened = if (Build.VERSION.SDK_INT >= 29) {
                                         try {
-                                            ctx.startActivity(
-                                                Intent(Settings.Panel.ACTION_WIFI)
-                                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                            )
+                                            ctx.startActivity(Intent(Settings.Panel.ACTION_WIFI).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                                             true
                                         } catch (e: Exception) {
                                             false
@@ -214,304 +277,72 @@ fun NearbyScreen(
                                         false
                                     }
                                     if (!opened) {
-                                        ctx.startActivity(
-                                            Intent(Settings.ACTION_WIFI_SETTINGS)
-                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        )
-                                    }
-                                }
-                            }) { Text("شغّل الواي فاي") }
-                        }
-                    }
-
-                    if (sending) {
-                        ScanPane(
-                            scanning = scanning,
-                            ssid = ssidInput,
-                            pass = passInput,
-                            onScan = { scanning = true },
-                            onScanResult = { text ->
-                                scanning = false
-                                val parsed = parseQrPayload(text)
-                                if (parsed != null) {
-                                    ssidInput = parsed.ssid
-                                    passInput = parsed.pass
-                                    if (parsed.ip.isNotBlank()) {
-                                        addressInput = parsed.ip
-                                        session.connectToAddress(parsed.ip, parsed.port)
-                                    } else {
-                                        session.showScanWithoutAddress()
+                                        ctx.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                                     }
                                 }
                             },
-                            onScanCancel = { scanning = false },
-                            onSsid = { ssidInput = it },
-                            onPass = { passInput = it },
-                            onJoin = { session.joinHotspot(ssidInput.trim(), passInput) },
-                            address = addressInput,
-                            onAddress = { addressInput = it },
-                            onConnectAddress = { session.connectToAddress(addressInput) },
-                            status = session.hsNote,
-                            networkLine = "الشبكة: ${session.joinedSsid.ifBlank { "مفيش واي فاي" }} · عنوانك: ${session.joinedIp.ifBlank { "—" }}"
-                        )
-                    }
-
-                    if (session.peers.isNotEmpty()) {
-                        LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
-                            items(session.peers) { peer ->
-                                GlassCard(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text(peer.name, style = MaterialTheme.typography.titleSmall, color = p.text)
-                                            Text(peer.statusLabel, style = MaterialTheme.typography.bodySmall, color = p.textDim)
-                                        }
-                                        Spacer(Modifier.width(8.dp))
-                                        Button(onClick = { session.connect(peer) }) { Text("اتصال") }
-                                    }
-                                }
-                            }
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("شغّل الواي فاي", color = androidx.compose.ui.graphics.Color.White)
                         }
-                    }
-
-                    ScanPane(
-                        scanning = scanning,
-                        ssid = ssidInput,
-                        pass = passInput,
-                        onScan = { scanning = true },
-                        onScanResult = { text ->
-                            scanning = false
-                            val parsed = parseQrPayload(text)
-                            if (parsed != null) {
-                                ssidInput = parsed.ssid
-                                passInput = parsed.pass
-                                if (parsed.ip.isNotBlank()) addressInput = parsed.ip
-                                // In-app join: Android's network suggestion first
-                                // (no dialog), then the system dialog if it refuses,
-                                // then the plain dial. All inside the app.
-                                if (parsed.ssid.isNotBlank()) {
-                                    session.joinHotspot(parsed.ssid, parsed.pass, parsed.port)
-                                } else if (parsed.ip.isNotBlank()) {
-                                    session.connectToAddress(parsed.ip, parsed.port)
-                                } else {
-                                    session.showScanWithoutAddress()
-                                }
-                            }
-                        },
-                        onScanCancel = { scanning = false },
-                        onSsid = { ssidInput = it },
-                        onPass = { passInput = it },
-                        onJoin = { session.joinHotspot(ssidInput.trim(), passInput) },
-                        address = addressInput,
-                        onAddress = { addressInput = it },
-                        onConnectAddress = { session.connectToAddress(addressInput) }
-                    )
-                    Spacer(Modifier.height(16.dp))
-                }
-            }
-
-            "hotspot" -> {
-                if (sending && session.hsRole == "host") {
-                    LaunchedEffect(session.phase) { session.beginSend() }
-                }
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                    LocationGate(
-                        permMissing = if (session.needsPermission) missing.ifEmpty { WifiDirect.permissions().toList() } else missing,
-                        locationOn = locationOn,
-                        onAsk = {
-                            val ask = missing.ifEmpty { WifiDirect.permissions().toList() }
-                            permLauncher.launch(ask.toTypedArray())
-                        }
-                    )
-                    HeroGlobe(active = session.phase == "hotspot")
-                    HotspotProgress(session)
-                    if (session.hotspotFailed || !sending) SameWifiCard(session)
-                    Spacer(Modifier.height(12.dp))
-                    if (sending) {
-                        // The scan entry point must exist on this pane too, or a
-                        // failed join leaves him with no way back to it.
-                        Spacer(Modifier.height(8.dp))
-                        ScanPane(
-                            scanning = scanning,
-                            ssid = ssidInput,
-                            pass = passInput,
-                            onScan = { scanning = true },
-                            onScanResult = { text ->
-                                scanning = false
-                                val parsed = parseQrPayload(text)
-                                if (parsed != null) {
-                                    ssidInput = parsed.ssid
-                                    passInput = parsed.pass
-                                    if (parsed.ip.isNotBlank()) {
-                                        addressInput = parsed.ip
-                                        session.connectToAddress(parsed.ip, parsed.port)
-                                    } else {
-                                        session.showScanWithoutAddress()
-                                    }
-                                }
-                            },
-                            onScanCancel = { scanning = false },
-                            onSsid = { ssidInput = it },
-                            onPass = { passInput = it },
-                            onJoin = { session.joinHotspot(ssidInput.trim(), passInput) },
-                            address = addressInput,
-                            onAddress = { addressInput = it },
-                            onConnectAddress = { session.connectToAddress(addressInput) },
-                            status = session.hsNote,
-                            networkLine = "الشبكة: ${session.joinedSsid.ifBlank { "مفيش واي فاي" }} · عنوانك: ${session.joinedIp.ifBlank { "—" }}"
-                        )
-                    }
-                    if (session.hsRole == "host") {
-                        OutlinedButton(onClick = { session.stopHotspot(); session.reset() }) { Text("قفل نقطة الاتصال") }
                     } else {
-                        // A sender never owns the other phone's hotspot, so it
-                        // gets a plain cancel instead of a close button.
-                        OutlinedButton(onClick = { session.stopHotspot(); session.retry() }) { Text("جرّب تاني") }
-                    }
-                }
-            }
-
-            "connecting", "linking" -> {
-                Text("بيعمل اتصال…", style = MaterialTheme.typography.bodyMedium, color = p.text)
-                Text("سيب الشاشتين مفتوحين وقريبين من بعض", style = MaterialTheme.typography.bodySmall, color = p.textDim)
-            }
-
-            "connected" -> {
-                GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                    Text("متصل بـ ${session.peerName}", style = MaterialTheme.typography.titleSmall, color = p.accent2)
-                    Text("الملفات هتتبعت على الاتصال المحلي ده", style = MaterialTheme.typography.bodySmall, color = p.textDim)
-                    Spacer(Modifier.height(10.dp))
-                    Button(onClick = onChat) { Text(stringResource(R.string.chat_open)) }
-                }
-            }
-
-            "offered" -> {
-                GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                    Text("${session.peerName} عايز يبعتلك ${session.offers.size} ملف", style = MaterialTheme.typography.titleSmall, color = p.text)
-                    session.offers.forEach {
-                        Text("• ${it.name} — ${human(it.size)}", style = MaterialTheme.typography.bodySmall, color = p.textDim)
-                    }
-                    val failure = session.error
-                    if (failure != null) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(failure, style = MaterialTheme.typography.bodySmall, color = p.accent2)
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        "لما تدوس «قبول» التطبيق هيفتح اتصال جديد بالجهاز التاني بنفسه ويستلم عليه — مش محتاج تسيب الشاشة دي على حالها.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = p.textDim
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { session.accept() }) { Text("قبول") }
-                        OutlinedButton(onClick = { session.reject(); onDone() }) { Text("رفض") }
-                    }
-                }
-            }
-
-            "offering" -> {
-                GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                    Text("بيستنى الجهاز التاني يقبل…", style = MaterialTheme.typography.titleSmall, color = p.accent)
-                    val stage = session.sendStage
-                    if (stage.isNotBlank()) {
-                        Text(stage, style = MaterialTheme.typography.labelSmall, color = p.textDim)
-                    }
-                    Text(
-                        "افتح شاشة الاستقبال على الجهاز التاني ودوس «قبول». الاتصال فاضل مفتوح ومستني لحد ١٠ دقايق.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = p.textDim
-                    )
-                    Text(
-                        "العنوان اللي بيتصل عليه: ${session.ownAddresses().joinToString(" / ").ifBlank { "—" }}:${session.port}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = p.textDim
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedButton(onClick = { session.cancel(); onDone() }) { Text("إلغاء") }
-                }
-            }
-
-            "pulling" -> {
-                GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                    Text("بفتح الاتصال بالجهاز التاني…", style = MaterialTheme.typography.titleSmall, color = p.accent)
-                    Text(
-                        "قبلت الملفات، وبعمل اتصال جديد بالجهاز اللي بعتهم عشان الاستلام ما يقفش.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = p.textDim
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    val note = session.hsNote
-                    if (note != null) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(note, style = MaterialTheme.typography.bodySmall, color = p.textDim)
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedButton(onClick = { session.cancel(); onDone() }) { Text("إلغاء") }
-                }
-            }
-
-            "sending", "receiving" -> {
-                val total = if (session.bytesTotal > 0) session.bytesTotal else 1
-                val frac = (session.bytesDone.toFloat() / total).coerceIn(0f, 1f)
-                GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                    Text(
-                        if (session.phase == "sending") "بيبعت لـ ${session.peerName}" else "بيستقبل من ${session.peerName}",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = p.text
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    LinearProgressIndicator(progress = { frac }, modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "${(frac * 100).toInt()}% · ${human(session.bytesDone)} من ${human(session.bytesTotal)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = p.textDim
-                    )
-                    val speed = session.speedBps
-                    if (speed > 0) {
-                        val remaining = (session.bytesTotal - session.bytesDone).coerceAtLeast(0)
-                        val eta = remaining / speed
-                        Text("${human(speed)}/ث · باقي ${eta}ث", style = MaterialTheme.typography.bodySmall, color = p.textDim)
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (session.paused) {
-                            Button(onClick = { session.resume() }) { Text("استئناف") }
-                        } else {
-                            OutlinedButton(onClick = { session.pause() }) { Text("إيقاف مؤقت") }
+                        OutlinedButton(
+                            onClick = { session.reset(); onDone() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (sending) "إلغاء" else "إنهاء الجلسة")
                         }
-                        OutlinedButton(onClick = { session.cancel(); onDone() }) { Text("إلغاء") }
                     }
                 }
             }
 
-            "done" -> {
-                GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                    Text("خلص", style = MaterialTheme.typography.titleMedium, color = p.accent2)
-                    Text("${human(session.bytesDone)} اتنقلوا", style = MaterialTheme.typography.bodySmall, color = p.textDim)
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { session.reset(); onDone() }) { Text("تمام") }
-                        OutlinedButton(onClick = onChat) { Text(stringResource(R.string.chat_open)) }
-                    }
-                }
+            // Everything network-shaped lives here, collapsed, and he never has
+            // to open it.
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = { advanced = !advanced }) {
+                Text(if (advanced) "إخفاء الخيارات المتقدمة" else "خيارات متقدمة", color = p.textDim)
             }
-
-            "cancelled" -> {
-                Text("اتلغى", style = MaterialTheme.typography.bodyMedium, color = p.text)
-                Button(onClick = { session.reset(); onDone() }) { Text("رجوع") }
+            if (advanced) {
+                HotspotProgress(session)
+                Spacer(Modifier.height(8.dp))
+                ScanPane(
+                    scanning = scanning,
+                    ssid = ssidInput,
+                    pass = passInput,
+                    onScan = { scanning = true },
+                    onScanResult = { text ->
+                        scanning = false
+                        val parsed = parseQrPayload(text)
+                        if (parsed != null) {
+                            ssidInput = parsed.ssid
+                            passInput = parsed.pass
+                            if (parsed.ip.isNotBlank()) addressInput = parsed.ip
+                            if (parsed.ssid.isNotBlank()) {
+                                session.joinHotspot(parsed.ssid, parsed.pass, parsed.port)
+                            } else if (parsed.ip.isNotBlank()) {
+                                session.connectToAddress(parsed.ip, parsed.port)
+                            } else {
+                                session.showScanWithoutAddress()
+                            }
+                        }
+                    },
+                    onScanCancel = { scanning = false },
+                    onSsid = { ssidInput = it },
+                    onPass = { passInput = it },
+                    onJoin = { session.joinHotspot(ssidInput.trim(), passInput) },
+                    address = addressInput,
+                    onAddress = { addressInput = it },
+                    onConnectAddress = { session.connectToAddress(addressInput) },
+                    status = session.hsNote,
+                    networkLine = "الشبكة: ${session.joinedSsid.ifBlank { "مفيش واي فاي" }} · عنوانك: ${session.joinedIp.ifBlank { "—" }}",
+                    wifiOn = wifiOn
+                )
+                ConnectionDetails(session)
             }
-
-            else -> {
-                // The card at the top already carries the message; this branch
-                // only offers the way out, so nothing is printed twice.
-                TextButton(onClick = { session.retry() }) { Text("جرّب تاني") }
-            }
+            Spacer(Modifier.height(16.dp))
         }
     }
+
 }
 
 /**
@@ -526,33 +357,91 @@ fun NearbyScreen(
 @Composable
 private fun HeroGlobe(active: Boolean) {
     val p = LocalPalette.current
-    Column(
+    val accent = p.accent
+    val accent2 = p.accent2
+    val transition = rememberInfiniteTransition(label = "globe")
+    // A calm vortex: one full turn every 24 seconds, never a spinner.
+    val spin by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(24_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "spin"
+    )
+    val pulse by transition.animateFloat(
+        initialValue = 0.80f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(3_400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulse"
+    )
+    Box(
         Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        contentAlignment = Alignment.Center
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Box(
-                Modifier
-                    .size(132.dp)
-                    .background(
-                        androidx.compose.ui.graphics.Brush.radialGradient(
-                            listOf(
-                                p.accent.copy(alpha = if (active) 0.34f else 0.18f),
-                                androidx.compose.ui.graphics.Color.Transparent
-                            )
-                        ),
-                        androidx.compose.foundation.shape.CircleShape
-                    )
+        Canvas(Modifier.size(190.dp)) {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val r = size.minDimension / 2f * 0.82f
+            // Soft glow, breathing.
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(
+                        accent.copy(alpha = 0.30f * pulse),
+                        accent.copy(alpha = 0.10f * pulse),
+                        Color.Transparent
+                    ),
+                    center = Offset(cx, cy),
+                    radius = size.minDimension / 2f * pulse
+                ),
+                radius = size.minDimension / 2f * pulse,
+                center = Offset(cx, cy)
             )
-            Box(
-                Modifier
-                    .size(96.dp)
-                    .background(p.accent.copy(alpha = if (active) 0.18f else 0.10f), androidx.compose.foundation.shape.CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("⇄", style = MaterialTheme.typography.headlineLarge, color = p.accent2)
+            // The sphere.
+            drawCircle(
+                color = accent.copy(alpha = 0.55f),
+                radius = r,
+                center = Offset(cx, cy),
+                style = Stroke(width = 1.6f)
+            )
+            // Meridians, turning.
+            val step = Math.toRadians(spin.toDouble())
+            for (i in 0 until 6) {
+                val a = step + i * Math.PI / 6.0
+                val w = (r * kotlin.math.abs(kotlin.math.cos(a))).toFloat()
+                if (w < 1f) continue
+                drawOval(
+                    color = accent.copy(alpha = 0.30f),
+                    topLeft = Offset(cx - w, cy - r),
+                    size = Size(w * 2f, r * 2f),
+                    style = Stroke(width = 1.2f)
+                )
             }
+            // Latitudes.
+            for (i in 1..3) {
+                val frac = i / 4f
+                val ry = r * frac * 0.55f
+                drawOval(
+                    color = accent2.copy(alpha = 0.22f),
+                    topLeft = Offset(cx - r, cy - ry),
+                    size = Size(r * 2f, ry * 2f),
+                    style = Stroke(width = 1.1f)
+                )
+            }
+            // The button in the middle of it.
+            drawCircle(color = accent.copy(alpha = if (active) 0.16f else 0.10f), radius = r * 0.52f, center = Offset(cx, cy))
+            drawCircle(
+                color = accent2.copy(alpha = 0.45f),
+                radius = r * 0.52f,
+                center = Offset(cx, cy),
+                style = Stroke(width = 1.6f)
+            )
         }
+        Text("⇄", style = MaterialTheme.typography.headlineMedium, color = accent2)
     }
 }
 
@@ -763,7 +652,8 @@ private fun ScanPane(
     onPass: (String) -> Unit,
     onJoin: () -> Unit,
     status: String? = null,
-    networkLine: String? = null
+    networkLine: String? = null,
+    wifiOn: Boolean = true
 ) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
@@ -780,6 +670,15 @@ private fun ScanPane(
         }
         if (!networkLine.isNullOrBlank()) {
             Text(networkLine, style = MaterialTheme.typography.labelSmall, color = p.textDim)
+        }
+        if (!wifiOn) {
+            // Nothing on this card can work with the radio off, so say it and
+            // look it: the buttons below are disabled, not just unhelpful.
+            Text(
+                "الواي فاي مقفول — شغّله الأول، وبعدها الأزرار دي هتشتغل.",
+                style = MaterialTheme.typography.labelSmall,
+                color = p.accent2
+            )
         }
         Spacer(Modifier.height(10.dp))
         if (scanning) {
@@ -807,8 +706,11 @@ private fun ScanPane(
                 Text("إلغاء المسح")
             }
         } else {
-            Button(onClick = onScan, modifier = Modifier.fillMaxWidth()) {
-                Text("امسح كود الجهاز التاني", color = androidx.compose.ui.graphics.Color.White)
+            Button(onClick = onScan, enabled = wifiOn, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    if (wifiOn) "امسح كود الجهاز التاني" else "شغّل الواي فاي الأول",
+                    color = androidx.compose.ui.graphics.Color.White
+                )
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -828,7 +730,7 @@ private fun ScanPane(
                 )
             }
             Spacer(Modifier.height(8.dp))
-            Button(onClick = onJoin, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = onJoin, enabled = wifiOn, modifier = Modifier.fillMaxWidth()) {
                 Text("اتصل", color = androidx.compose.ui.graphics.Color.White)
             }
             Spacer(Modifier.height(12.dp))
@@ -842,7 +744,11 @@ private fun ScanPane(
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = onConnectAddress, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = onConnectAddress,
+                enabled = wifiOn,
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Text("اتصل بالعنوان")
             }
         }

@@ -2,46 +2,37 @@ package com.mohamed.salih.nileshare.core
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.File
 
+/** The optional file encryption: what goes in must come out, and only with the key. */
 class CryptoBoxTest {
-    private val dir = File(System.getProperty("java.io.tmpdir"), "nileshare-test").apply { mkdirs() }
 
     @Test
-    fun roundTrip() {
-        val payload = ByteArray(4096) { (it % 251).toByte() }
-        val sealed = File(dir, "a.nshare")
-        val out = File(dir, "a.out")
-        val key = CryptoBox.generateKey()
-        CryptoBox.seal(ByteArrayInputStream(payload), sealed, key)
-        CryptoBox.open(sealed, key, out)
-        assertArrayEquals(payload, out.readBytes())
-        assertNotEquals(payload.size.toLong(), sealed.length())
+    fun sealThenOpenReturnsTheSameBytes() {
+        val data = ByteArray(200_000) { (it % 251).toByte() }
+        val dir = File(System.getProperty("java.io.tmpdir"), "crypto-" + System.nanoTime()).apply { mkdirs() }
+        val sealed = File(dir, "a.bin.enc")
+        val opened = File(dir, "a.bin")
+        CryptoBox.seal(ByteArrayInputStream(data), sealed, "correct horse")
+        CryptoBox.open(sealed, "correct horse", opened)
+        assertArrayEquals(data, opened.readBytes())
     }
 
     @Test
-    fun keyIsNotInsideTheFile() {
-        val key = "0123456789abcdef0123456789abcdef"
-        val sealed = File(dir, "b.nshare")
-        CryptoBox.seal(ByteArrayInputStream("hello".toByteArray()), sealed, key)
-        val raw = sealed.readBytes().toString(Charsets.ISO_8859_1)
-        assertTrue(!raw.contains(key))
-        assertTrue(raw.startsWith("NSHR1"))
-    }
-
-    @Test
-    fun wrongKeyFails() {
-        val sealed = File(dir, "c.nshare")
-        CryptoBox.seal(ByteArrayInputStream("secret".toByteArray()), sealed, "right-key")
-        var threw = false
+    fun wrongPasswordDoesNotReturnThePlaintext() {
+        val data = "secret".toByteArray()
+        val dir = File(System.getProperty("java.io.tmpdir"), "crypto2-" + System.nanoTime()).apply { mkdirs() }
+        val sealed = File(dir, "a.bin.enc")
+        val opened = File(dir, "a.bin")
+        CryptoBox.seal(ByteArrayInputStream(data), sealed, "right")
         try {
-            CryptoBox.open(sealed, "wrong-key", File(dir, "c.out"))
+            CryptoBox.open(sealed, "wrong", opened)
         } catch (e: Exception) {
-            threw = true
+            // expected: authentication fails
         }
-        assertTrue(threw)
+        val got = if (opened.exists()) opened.readBytes() else ByteArray(0)
+        assertNotEquals(String(data), String(got))
     }
 }

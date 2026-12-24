@@ -85,6 +85,13 @@ fun ChatScreen(session: TransferSession, onDone: () -> Unit) {
                         Text(stringResource(R.string.chat_reconnect))
                     }
                 }
+                Spacer(Modifier.width(6.dp))
+                OutlinedButton(onClick = {
+                    session.reset()
+                    onDone()
+                }) {
+                    Text("إنهاء الجلسة")
+                }
             }
         }
 

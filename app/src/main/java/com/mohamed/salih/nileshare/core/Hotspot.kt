@@ -66,20 +66,24 @@ object Hotspot {
      * from the other phone and made every QR useless, so only a 192.168 address
      * on an interface that is not the default route is accepted.
      */
-    fun hostAddress(ctx: Context): String? {
-        val active = defaultInterfaceName(ctx)
-        val rows = addresses().filterNot { isExcluded(it.first) }
+    fun hostAddress(ctx: Context): String? =
+        pickHostAddress(addresses(), defaultInterfaceName(ctx))
+
+    /**
+     * The choosing rule on its own, so it can be tested without a phone:
+     * only a 192.168 address, never on the interface carrying the default
+     * route, and the hotspot-looking interface wins over everything else.
+     */
+    fun pickHostAddress(rows: List<Pair<String, String>>, activeIface: String?): String? {
         fun apLike(n: String): Boolean {
             val name = n.lowercase()
             return name.startsWith("ap") || name.startsWith("swlan") ||
                 name.startsWith("softap") || name.startsWith("wlan1") || name.startsWith("wlan2")
         }
-        val usable = rows.filter { it.first != active }
+        val usable = rows.filterNot { isExcluded(it.first) }.filter { it.first != activeIface }
         usable.firstOrNull { (n, ip) -> apLike(n) && ip.startsWith("192.168.") }?.let { return it.second }
-        // When the hotspot is the only Wi-Fi, the AP borrows wlan0 and the
-        // active network is cellular: the 192.168 address is still the right one.
         usable.firstOrNull { (_, ip) -> ip.startsWith("192.168.") }?.let { return it.second }
-        usable.firstOrNull { (n, _) -> apLike(n) }?.let { return it.second }
+        usable.firstOrNull { (n, ip) -> apLike(n) && ip.isNotBlank() }?.let { return it.second }
         return null
     }
 

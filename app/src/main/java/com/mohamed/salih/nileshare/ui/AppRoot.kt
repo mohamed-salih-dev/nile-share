@@ -105,7 +105,14 @@ fun AppRoot(
                             TopAppBar(
                                 title = { Text(title, color = palette.text) },
                                 navigationIcon = {
-                                    IconButton(onClick = { route = "" }) {
+                                    IconButton(onClick = {
+                                        // Leaving a session route ends the session, so the
+                                        // next one starts clean without a restart.
+                                        if (route in setOf("send-connect", "receive", "chat", "nearby")) {
+                                            session.reset()
+                                        }
+                                        route = ""
+                                    }) {
                                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = palette.text)
                                     }
                                 },
