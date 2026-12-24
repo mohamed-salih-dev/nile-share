@@ -2,7 +2,10 @@ package com.mohamed.salih.nileshare.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -138,14 +141,20 @@ fun NearbyScreen(
         val error = session.error
         val live = session.phase in setOf("connected", "offered", "offering", "pulling", "sending", "receiving", "done")
         if (error != null && !live) {
-            GlassCard(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                Text(error, style = MaterialTheme.typography.bodySmall, color = p.accent2)
-            }
+            // One small line, as in his design. The layout underneath stays.
+            Text(
+                error,
+                style = MaterialTheme.typography.labelSmall,
+                color = p.accent2,
+                maxLines = 3,
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+            )
         }
 
         when (session.phase) {
             "idle", "discovering" -> {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    HeroGlobe(active = true)
                     GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                         Text(
                             "بيدور على الجهاز التاني…",
@@ -215,6 +224,38 @@ fun NearbyScreen(
                         }
                     }
 
+                    if (sending) {
+                        ScanPane(
+                            scanning = scanning,
+                            ssid = ssidInput,
+                            pass = passInput,
+                            onScan = { scanning = true },
+                            onScanResult = { text ->
+                                scanning = false
+                                val parsed = parseQrPayload(text)
+                                if (parsed != null) {
+                                    ssidInput = parsed.ssid
+                                    passInput = parsed.pass
+                                    if (parsed.ip.isNotBlank()) {
+                                        addressInput = parsed.ip
+                                        session.connectToAddress(parsed.ip, parsed.port)
+                                    } else {
+                                        session.showScanWithoutAddress()
+                                    }
+                                }
+                            },
+                            onScanCancel = { scanning = false },
+                            onSsid = { ssidInput = it },
+                            onPass = { passInput = it },
+                            onJoin = { session.joinHotspot(ssidInput.trim(), passInput) },
+                            address = addressInput,
+                            onAddress = { addressInput = it },
+                            onConnectAddress = { session.connectToAddress(addressInput) },
+                            status = session.hsNote,
+                            networkLine = "الشبكة: ${session.joinedSsid.ifBlank { "مفيش واي فاي" }} · عنوانك: ${session.joinedIp.ifBlank { "—" }}"
+                        )
+                    }
+
                     if (session.peers.isNotEmpty()) {
                         LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
                             items(session.peers) { peer ->
@@ -281,8 +322,8 @@ fun NearbyScreen(
                             permLauncher.launch(ask.toTypedArray())
                         }
                     )
+                    HeroGlobe(active = session.phase == "hotspot")
                     HotspotProgress(session)
-                    if (sending) NetworkLine(session, addressInput)
                     if (session.hotspotFailed || !sending) SameWifiCard(session)
                     Spacer(Modifier.height(12.dp))
                     if (sending) {
@@ -314,7 +355,9 @@ fun NearbyScreen(
                             onJoin = { session.joinHotspot(ssidInput.trim(), passInput) },
                             address = addressInput,
                             onAddress = { addressInput = it },
-                            onConnectAddress = { session.connectToAddress(addressInput) }
+                            onConnectAddress = { session.connectToAddress(addressInput) },
+                            status = session.hsNote,
+                            networkLine = "الشبكة: ${session.joinedSsid.ifBlank { "مفيش واي فاي" }} · عنوانك: ${session.joinedIp.ifBlank { "—" }}"
                         )
                     }
                     if (session.hsRole == "host") {
@@ -476,6 +519,43 @@ fun NearbyScreen(
  * Shown on the receive screen always, and on the send screen whenever the
  * hotspot was refused, so there is always a way that works.
  */
+/**
+ * The glowing circle from his design. On the connect screens it carries the
+ * state word instead of pushing a stack of cards in front of the layout.
+ */
+@Composable
+private fun HeroGlobe(active: Boolean) {
+    val p = LocalPalette.current
+    Column(
+        Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .size(132.dp)
+                    .background(
+                        androidx.compose.ui.graphics.Brush.radialGradient(
+                            listOf(
+                                p.accent.copy(alpha = if (active) 0.34f else 0.18f),
+                                androidx.compose.ui.graphics.Color.Transparent
+                            )
+                        ),
+                        androidx.compose.foundation.shape.CircleShape
+                    )
+            )
+            Box(
+                Modifier
+                    .size(96.dp)
+                    .background(p.accent.copy(alpha = if (active) 0.18f else 0.10f), androidx.compose.foundation.shape.CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("⇄", style = MaterialTheme.typography.headlineLarge, color = p.accent2)
+            }
+        }
+    }
+}
+
 /** What the sending phone is joined to, and the address it will really dial. */
 @Composable
 private fun NetworkLine(session: TransferSession, address: String) {
@@ -681,35 +761,31 @@ private fun ScanPane(
     onScanCancel: () -> Unit,
     onSsid: (String) -> Unit,
     onPass: (String) -> Unit,
-    onJoin: () -> Unit
+    onJoin: () -> Unit,
+    status: String? = null,
+    networkLine: String? = null
 ) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
-    Spacer(Modifier.height(6.dp))
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        HorizontalDivider(Modifier.weight(1f), color = p.cardBorder)
-        Text("أو", style = MaterialTheme.typography.titleSmall, color = p.textDim, modifier = Modifier.padding(horizontal = 12.dp))
-        HorizontalDivider(Modifier.weight(1f), color = p.cardBorder)
+    var scanNote by remember { mutableStateOf<String?>(null) }
+    val hasCamera = remember {
+        ctx.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY)
     }
-    GlassCard(Modifier.fillMaxWidth()) {
-        Text("الكود على الجهاز التاني", style = MaterialTheme.typography.titleSmall, color = p.accent)
-        Text(
-            "لو البحث التلقائي ما لاقاش الجهاز، امسح الكود اللي على شاشة الاستقبال في الجهاز التاني.",
-            style = MaterialTheme.typography.bodySmall,
-            color = p.textDim
-        )
-        Spacer(Modifier.height(10.dp))
-        var scanNote by remember { mutableStateOf<String?>(null) }
-        val hasCamera = remember {
-            ctx.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY)
+    GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Text("الاتصال بالجهاز التاني", style = MaterialTheme.typography.titleSmall, color = p.accent)
+        // The state of the join lives here as one line inside his layout,
+        // instead of another card pushing the network area off screen.
+        if (!status.isNullOrBlank()) {
+            Text(status, style = MaterialTheme.typography.labelSmall, color = p.accent2)
         }
+        if (!networkLine.isNullOrBlank()) {
+            Text(networkLine, style = MaterialTheme.typography.labelSmall, color = p.textDim)
+        }
+        Spacer(Modifier.height(10.dp))
         if (scanning) {
             if (!hasCamera) {
                 Text(
-                    "مفيش كاميرا متاحة للتطبيق على الجهاز ده — استخدم الأزرار تحت.",
+                    "مفيش كاميرا متاحة للتطبيق على الجهاز ده — اكتب اسم الشبكة تحت.",
                     style = MaterialTheme.typography.bodySmall,
                     color = p.accent2
                 )
@@ -734,76 +810,30 @@ private fun ScanPane(
             Button(onClick = onScan, modifier = Modifier.fillMaxWidth()) {
                 Text("امسح كود الجهاز التاني", color = androidx.compose.ui.graphics.Color.White)
             }
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = ssid,
-                onValueChange = onSsid,
-                label = { Text("اسم الشبكة") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(6.dp))
-            OutlinedTextField(
-                value = pass,
-                onValueChange = onPass,
-                label = { Text("كلمة السر") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = ssid,
+                    onValueChange = onSsid,
+                    label = { Text("اسم الشبكة") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = pass,
+                    onValueChange = onPass,
+                    label = { Text("كلمة السر") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+            }
             Spacer(Modifier.height(8.dp))
             Button(onClick = onJoin, modifier = Modifier.fillMaxWidth()) {
                 Text("اتصل", color = androidx.compose.ui.graphics.Color.White)
             }
-            if (ssid.isBlank()) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "اكتب اسم الشبكة (أو امسح الكود) الأول.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = p.textDim
-                )
-            }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
             HorizontalDivider(color = p.cardBorder)
             Spacer(Modifier.height(10.dp))
-            Text(
-                "الطريقة اليدوية — بتشتغل على أي جهاز:",
-                style = MaterialTheme.typography.titleSmall,
-                color = p.accent
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "١. افتح إعدادات الواي فاي من الزر تحت.\n" +
-                    "٢. اختار الشبكة اللي مكتوبة على شاشة الاستقبال، واكتب كلمة السر اللي جنبها.\n" +
-                    "٣. ارجع هنا، واكتب العنوان اللي على شاشة الاستقبال، واضغط «اتصل بالعنوان».",
-                style = MaterialTheme.typography.bodySmall,
-                color = p.textDim
-            )
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = {
-                safeLaunch({ }) {
-                    val opened = if (Build.VERSION.SDK_INT >= 29) {
-                        try {
-                            ctx.startActivity(
-                                Intent(Settings.Panel.ACTION_WIFI).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            )
-                            true
-                        } catch (e: Exception) {
-                            false
-                        }
-                    } else {
-                        false
-                    }
-                    if (!opened) {
-                        ctx.startActivity(
-                            Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                    }
-                }
-            }, modifier = Modifier.fillMaxWidth()) {
-                Text("افتح إعدادات الواي فاي")
-            }
-            Spacer(Modifier.height(10.dp))
-            Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = address,
                 onValueChange = onAddress,
@@ -812,8 +842,8 @@ private fun ScanPane(
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(8.dp))
-            Button(onClick = onConnectAddress, modifier = Modifier.fillMaxWidth()) {
-                Text("اتصل بالعنوان", color = androidx.compose.ui.graphics.Color.White)
+            OutlinedButton(onClick = onConnectAddress, modifier = Modifier.fillMaxWidth()) {
+                Text("اتصل بالعنوان")
             }
         }
     }
