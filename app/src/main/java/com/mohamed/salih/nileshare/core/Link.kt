@@ -21,9 +21,14 @@ data class Offer(val name: String, val size: Long)
  *   HELLO <name> | OFFER <count> {<name><size>}* | ACCEPT | REJECT
  *   FILE <name><size><raw bytes> | CHAT <text> | DONE | BYE
  */
-class Link private constructor(private val socket: Socket) {
+class Link private constructor(
+    private val socket: Socket,
+    inputStream: java.io.InputStream? = null
+) {
 
-    private val input = DataInputStream(BufferedInputStream(socket.getInputStream()))
+    private val input = DataInputStream(
+        if (inputStream != null) BufferedInputStream(inputStream) else BufferedInputStream(socket.getInputStream())
+    )
     private val output = DataOutputStream(BufferedOutputStream(socket.getOutputStream()))
 
     @Volatile var paused = false
@@ -75,6 +80,9 @@ class Link private constructor(private val socket: Socket) {
          */
         /** Wrap a socket that was already accepted by our own listener. */
         fun fromSocket(socket: Socket): Link = Link(socket)
+
+        /** Same, when the first bytes were already read (and pushed back). */
+        fun fromStreams(socket: Socket, input: java.io.InputStream): Link = Link(socket, input)
 
         fun joinOn(network: Network, host: String, port: Int, timeoutMs: Int = 20_000): Link {
             val s = Socket()

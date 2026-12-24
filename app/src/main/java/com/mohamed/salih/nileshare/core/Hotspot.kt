@@ -85,20 +85,72 @@ object Hotspot {
 
     fun supported(): Boolean = Build.VERSION.SDK_INT >= 26
 
-    /** The gateway of the Wi-Fi network we are actually on: the hotspot host. */
-    fun activeWifiGateway(ctx: Context): String? = try {
+    /** Every Wi-Fi network this phone currently has, not just the default one. */
+    private fun wifiNetworks(ctx: Context): List<Network> = try {
         val cm = ctx.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-        val network = cm?.activeNetwork
-        val lp = network?.let { cm?.getLinkProperties(it) }
-        val iface = lp?.interfaceName ?: ""
-        if (iface.startsWith("wlan") || iface.startsWith("ap")) {
-            lp?.routes?.firstOrNull { it.isDefaultRoute }?.gateway?.hostAddress
-                ?: lp?.dhcpServerAddress?.hostAddress
-        } else {
-            null
+        cm?.allNetworks?.filter { n ->
+            cm.getNetworkCapabilities(n)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+        } ?: emptyList()
+    } catch (e: Throwable) {
+        emptyList()
+    }
+
+    /**
+     * The gateway of the Wi-Fi network we are joined to. Never the cellular
+     * default route: a phone on a local-only hotspot keeps mobile data as its
+     * active network, and its gateway (10.x) is unreachable from the other
+     * phone. That address is what made every dial fail.
+     */
+    fun wifiGateway(ctx: Context): String? {
+        val cm = ctx.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return null
+        val candidates = mutableListOf<Pair<Int, String>>()
+        for (n in wifiNetworks(ctx)) {
+            val lp = try {
+                cm.getLinkProperties(n)
+            } catch (e: Throwable) {
+                null
+            } ?: continue
+            val iface = (lp.interfaceName ?: "").lowercase()
+            val gateways = mutableListOf<String?>()
+            gateways.add(lp.routes.firstOrNull { it.isDefaultRoute }?.gateway?.hostAddress)
+            gateways.add(lp.dhcpServerAddress?.hostAddress)
+            gateways.add(lp.routes.firstOrNull { it.gateway != null }?.gateway?.hostAddress)
+            val gw = gateways.filterNotNull().firstOrNull { it.isNotBlank() } ?: continue
+            val apLike = iface.startsWith("ap") || iface.startsWith("swlan") || iface.startsWith("softap")
+            val score = when {
+                apLike && gw.startsWith("192.168.") -> 0
+                gw.startsWith("192.168.") -> 1
+                gw.startsWith("10.") || gw.startsWith("172.") -> 2
+                else -> 9
+            }
+            candidates.add(score to gw)
+        }
+        return candidates.sortedBy { it.first }.firstOrNull { it.first < 9 }?.second
+    }
+
+    /** This phone's own address on the Wi-Fi network it is joined to. */
+    fun wifiAddress(ctx: Context): String? = try {
+        val cm = ctx.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        wifiNetworks(ctx).firstNotNullOfOrNull { n ->
+            cm?.getLinkProperties(n)?.linkAddresses
+                ?.mapNotNull { it.address }
+                ?.filterIsInstance<Inet4Address>()
+                ?.firstOrNull { !it.isLoopbackAddress }
+                ?.hostAddress
         }
     } catch (e: Throwable) {
         null
+    }
+
+    /** The Wi-Fi network name, when the platform lets us read it. */
+    fun currentSsid(ctx: Context): String = try {
+        val w = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        val raw = w?.connectionInfo?.ssid ?: ""
+        val clean = raw.trim('"')
+        if (clean == "<unknown ssid>" || clean == "0x") "" else clean
+    } catch (e: Throwable) {
+        ""
     }
 }
 

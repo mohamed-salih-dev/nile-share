@@ -102,6 +102,17 @@ class TransferSession(private val ctx: Context) {
     var listening by mutableStateOf(false)
         private set
 
+    /** Why the server socket could not bind, printed instead of swallowed. */
+    var listenError by mutableStateOf<String?>(null)
+        private set
+
+    /** The real listening endpoint, taken from the socket itself. */
+    val listenOn: String get() = if (listening) "0.0.0.0:$port" else ""
+
+    /** The interface that owns the advertised hotspot address. */
+    val hotspotInterface: String
+        get() = Hotspot.addresses().firstOrNull { it.second == hsIp }?.first ?: ""
+
     /** Result of the on-device socket test, shown in the details panel. */
     var selfTest by mutableStateOf<String?>(null)
         private set
@@ -136,6 +147,21 @@ class TransferSession(private val ctx: Context) {
 
     @Volatile
     private var connecting = false
+
+    /** The Wi-Fi network this phone is on right now, as the platform reports it. */
+    var joinedSsid by mutableStateOf("")
+        private set
+    var joinedIp by mutableStateOf("")
+        private set
+    var joinedGateway by mutableStateOf("")
+        private set
+
+    /** Refreshes the on-screen network line; called when the screen wakes. */
+    fun refreshNetwork() {
+        joinedSsid = Hotspot.currentSsid(ctx)
+        joinedIp = Hotspot.wifiAddress(ctx) ?: ""
+        joinedGateway = Hotspot.wifiGateway(ctx) ?: ""
+    }
 
     /** True when this phone is the one pushing files, false when it is receiving. */
     val isSending: Boolean get() = sendUris.isNotEmpty()
@@ -281,27 +307,65 @@ class TransferSession(private val ctx: Context) {
             try {
                 var server: ServerSocket? = null
                 var chosen = Hotspot.PORT
+                var lastError = ""
                 for (candidate in Hotspot.PORT..(Hotspot.PORT + 10)) {
                     try {
                         val s = ServerSocket()
                         s.reuseAddress = true
-                        s.bind(InetSocketAddress(candidate))
+                        // 0.0.0.0: every interface, including the hotspot one
+                        // that did not exist when this socket was created.
+                        s.bind(InetSocketAddress("0.0.0.0", candidate))
                         server = s
                         chosen = candidate
                         break
                     } catch (e: Exception) {
+                        lastError = e.message ?: e.javaClass.simpleName
                         // port busy, try the next one
                     }
                 }
-                val bound = server ?: throw IllegalStateException("مفيش بورت فاضي")
+                val bound = server ?: throw IllegalStateException(
+                    lastError.ifBlank { "مفيش بورت فاضي" }
+                )
                 port = chosen
                 listener = bound
                 listening = true
+                listenError = null
                 while (true) {
                     val s = try {
                         bound.accept()
                     } catch (e: Exception) {
                         break
+                    }
+                    // A browser opening http://ip:port is the reachability
+                    // test: answer it instead of dropping the connection.
+                    val stream = try {
+                        s.soTimeout = 2500
+                        val buffered = java.io.BufferedInputStream(s.getInputStream(), 8)
+                        buffered.mark(8)
+                        val head = ByteArray(4)
+                        val n = buffered.read(head)
+                        val text = if (n == 4) String(head, Charsets.US_ASCII) else ""
+                        if (text.equals("GET ", ignoreCase = true) || text.startsWith("GET") ||
+                            text.equals("HEAD", ignoreCase = true)
+                        ) {
+                            replyHttp(s)
+                            try {
+                                s.close()
+                            } catch (ignored: Exception) {
+                                // ignore
+                            }
+                            continue
+                        }
+                        buffered.reset()
+                        s.soTimeout = 0
+                        buffered
+                    } catch (e: Exception) {
+                        try {
+                            s.close()
+                        } catch (ignored: Exception) {
+                            // ignore
+                        }
+                        continue
                     }
                     // While we wait for the other phone to accept, the first
                     // connection we get is the receiving phone dialling back.
@@ -323,15 +387,45 @@ class TransferSession(private val ctx: Context) {
                         continue
                     }
                     connecting = true
-                    attach(s)
+                    attach(s, stream)
                 }
             } catch (e: Exception) {
                 listening = false
+                listenError = e.message ?: e.javaClass.simpleName
             }
             listening = false
         }.also {
             it.isDaemon = true
             it.start()
+        }
+    }
+
+    /** Answers the browser reachability test with one short page. */
+    private fun replyHttp(socket: Socket) {
+        val body = "<html><body dir=rtl style=\"font-family:sans-serif\"><h3>\u0632\u0648\u0647\u0627\u0631\u064a \u0634\u064a\u0631 \u0634\u063a\u0627\u0644</h3><p>\u0627\u0644\u0628\u0648\u0631\u062a \u0645\u0641\u062a\u0648\u062d \u0648\u0627\u0644\u062c\u0647\u0627\u0632 \u0648\u0627\u0635\u0644.</p></body></html>"
+        val bytes = body.toByteArray(Charsets.UTF_8)
+        val header = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n" +
+            "Content-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
+        try {
+            val out = socket.getOutputStream()
+            out.write(header.toByteArray(Charsets.US_ASCII))
+            out.write(bytes)
+            out.flush()
+        } catch (e: Exception) {
+            // ignore
+        }
+    }
+
+    /**
+     * Makes sure something is really listening. Called again from the hotspot
+     * callback, because a listener that died before the network existed is
+     * exactly why the other phone found nothing.
+     */
+    private fun ensureListening() {
+        val alive = listener?.let { !it.isClosed } == true && listenThread?.isAlive == true
+        if (!alive) {
+            listenThread = null
+            startListener()
         }
     }
 
@@ -469,6 +563,12 @@ class TransferSession(private val ctx: Context) {
     }
 
     fun startHotspotHost() {
+        if (sendUris.isNotEmpty()) {
+            // A sending phone joins the receiver's network; two hotspots can
+            // never see each other, so it must not open one of its own.
+            hsNote = "الجهاز اللي بيبعت بيدخل شبكة الجهاز التاني — مش بيفتح نقطة اتصال"
+            return
+        }
         error = null
         hsRole = "host"
         // Move the screen to the code pane first, so a refusal below cannot
@@ -505,6 +605,9 @@ class TransferSession(private val ctx: Context) {
             hsPass = pass
             hotspotFailed = false
             hsNote = "نقطة الاتصال شغالة — استنى الجهاز التاني يدخل"
+            // The listener has to be alive on the hotspot interface too, not
+            // only on the interfaces that existed when the app started.
+            ensureListening()
             listenForGuest()
         }
         host.onError = { msg ->
@@ -570,7 +673,9 @@ class TransferSession(private val ctx: Context) {
                 pass,
                 onState = { state -> hsNote = state },
                 onConnected = {
-                    val host = Hotspot.activeWifiGateway(ctx) ?: "192.168.43.1"
+                    // The gateway of the network we just joined, never the
+                    // phone's own cellular address.
+                    val host = Hotspot.wifiGateway(ctx) ?: "192.168.43.1"
                     hsNote = "اتصلت بالشبكة — بفتح الاتصال…"
                     connectToAddress(host, portOverride)
                 },
@@ -666,7 +771,11 @@ class TransferSession(private val ctx: Context) {
             // The address in the code can be wrong (the other phone may have
             // advertised the wrong interface), so the usual hotspot gateways
             // are tried as well before giving up.
-            val targets = (listOf(host) + KNOWN_GATEWAYS.filter { it != host }).distinct()
+            refreshNetwork()
+            val auto = joinedGateway.ifBlank { "" }
+            val targets = (listOf(host) + listOfNotNull(auto.ifBlank { null }) + KNOWN_GATEWAYS)
+                .distinct()
+                .filter { it.isNotBlank() }
             for ((index, target) in targets.withIndex()) {
                 val ports = if (index == 0) {
                     (listOf(wanted) + (Hotspot.PORT..(Hotspot.PORT + 5))).distinct()
@@ -675,6 +784,7 @@ class TransferSession(private val ctx: Context) {
                 }
                 for (candidate in ports) {
                     hsNote = "بتصل بـ $target:$candidate…"
+                    hsIp = target
                     try {
                         val s = Socket()
                         s.connect(InetSocketAddress(target, candidate), 2500)
@@ -727,13 +837,13 @@ class TransferSession(private val ctx: Context) {
      * is a different phone. A socket that stays silent, or that turns out to be
      * this same phone talking to itself, is closed and we go back to searching.
      */
-    private fun attach(socket: Socket) {
+    private fun attach(socket: Socket, stream: java.io.InputStream? = null) {
         Thread {
             var l: Link? = null
             try {
                 socket.tcpNoDelay = true
                 socket.soTimeout = 5_000
-                l = Link.fromSocket(socket)
+                l = if (stream != null) Link.fromStreams(socket, stream) else Link.fromSocket(socket)
                 l.sendHello(myName, instanceId)
                 val name = l.readHello()
                 val id = l.readHelloId()

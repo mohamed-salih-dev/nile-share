@@ -117,6 +117,14 @@ fun NearbyScreen(
         }
     }
 
+    // The send screen must show the network it is really on and the address it
+    // will really dial, so a wrong address is visible before he presses anything.
+    LaunchedEffect(session.phase, tick) { session.refreshNetwork() }
+    LaunchedEffect(session.joinedGateway) {
+        val gw = session.joinedGateway
+        if (gw.isNotBlank() && addressInput != gw) addressInput = gw
+    }
+
     // Safety net: receive must never sit on a search screen. If it ever does,
     // the code is forced up after two seconds.
     LaunchedEffect(session.phase) {
@@ -274,6 +282,7 @@ fun NearbyScreen(
                         }
                     )
                     HotspotProgress(session)
+                    if (sending) NetworkLine(session, addressInput)
                     if (session.hotspotFailed || !sending) SameWifiCard(session)
                     Spacer(Modifier.height(12.dp))
                     if (sending) {
@@ -463,6 +472,39 @@ fun NearbyScreen(
  * Shown on the receive screen always, and on the send screen whenever the
  * hotspot was refused, so there is always a way that works.
  */
+/** What the sending phone is joined to, and the address it will really dial. */
+@Composable
+private fun NetworkLine(session: TransferSession, address: String) {
+    val p = LocalPalette.current
+    GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Text("الشبكة اللي أنت عليها", style = MaterialTheme.typography.titleSmall, color = p.accent)
+        Text(
+            session.joinedSsid.ifBlank { "مش متصل بأي واي فاي" },
+            style = MaterialTheme.typography.bodyMedium,
+            color = p.text
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "عنوانك على الشبكة: ${session.joinedIp.ifBlank { "—" }}",
+            style = MaterialTheme.typography.labelSmall,
+            color = p.textDim
+        )
+        Text(
+            "هتتصل بـ: ${address.ifBlank { "—" }}:${session.port}",
+            style = MaterialTheme.typography.labelSmall,
+            color = p.textDim
+        )
+        if (session.joinedSsid.isBlank()) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "مش على واي فاي — ادخل شبكة الجهاز التاني الأول (أو نفس الراوتر)، وبعدها جرّب تاني.",
+                style = MaterialTheme.typography.labelSmall,
+                color = p.accent2
+            )
+        }
+    }
+}
+
 @Composable
 private fun SameWifiCard(session: TransferSession) {
     val p = LocalPalette.current
@@ -801,10 +843,40 @@ private fun HotspotProgress(session: TransferSession) {
                 }
             }
             Text(
-                if (session.listening) "جاهز للاستماع على بورت ${session.port}" else "بجهّز الاستماع…",
+                if (session.listening) "بستمع على ${session.listenOn} (كل الواجهات)" else "بجهّز الاستماع…",
                 style = MaterialTheme.typography.bodySmall,
                 color = if (session.listening) p.accent2 else p.textDim
             )
+            val bindError = session.listenError
+            if (bindError != null) {
+                Text(
+                    "الاستماع فشل: $bindError",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = p.accent2
+                )
+            }
+            if (session.hotspotInterface.isNotBlank()) {
+                Text(
+                    "واجهة نقطة الاتصال: ${session.hotspotInterface} · ${session.hsIp}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = p.textDim
+                )
+            }
+            if (session.hsIp.isNotBlank() && session.listening) {
+                Spacer(Modifier.height(6.dp))
+                SelectionContainer {
+                    Text(
+                        "اختبر الوصول من متصفح الجهاز التاني: http://${session.hsIp}:${session.port}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = p.accent
+                    )
+                }
+                TextButton(onClick = {
+                    clipboard.setText(AnnotatedString("http://${session.hsIp}:${session.port}"))
+                }) {
+                    Text("انسخ لينك الاختبار", color = p.accent)
+                }
+            }
             Spacer(Modifier.height(12.dp))
             if (session.hsIp.isBlank()) {
                 Text("بستنى عنوان الشبكة…", style = MaterialTheme.typography.bodySmall, color = p.accent)
