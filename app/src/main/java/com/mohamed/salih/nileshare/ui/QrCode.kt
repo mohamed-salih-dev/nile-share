@@ -211,7 +211,11 @@ fun QrScanner(onResult: (String) -> Unit, onCancel: () -> Unit) {
             modifier = Modifier.fillMaxWidth().height(260.dp),
             factory = { c ->
                 val preview = PreviewView(c)
-                val future = ProcessCameraProvider.getInstance(c)
+                val future = try {
+                    ProcessCameraProvider.getInstance(c)
+                } catch (e: Throwable) {
+                    return@AndroidView preview
+                }
                 future.addListener({
                     try {
                         val provider = future.get()
@@ -229,8 +233,9 @@ fun QrScanner(onResult: (String) -> Unit, onCancel: () -> Unit) {
                             previewUseCase,
                             analysis
                         )
-                    } catch (e: Exception) {
-                        // preview simply stays blank; the manual fields below still work
+                    } catch (e: Throwable) {
+                        // The preview stays blank and the buttons below still work;
+                        // some ROMs refuse to hand out a camera provider at all.
                     }
                 }, ContextCompat.getMainExecutor(c))
                 preview

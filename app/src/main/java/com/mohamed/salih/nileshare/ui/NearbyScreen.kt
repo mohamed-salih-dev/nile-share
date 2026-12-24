@@ -270,6 +270,38 @@ fun NearbyScreen(
                     )
                     HotspotProgress(session)
                     Spacer(Modifier.height(12.dp))
+                    if (sending) {
+                        // The scan entry point must exist on this pane too, or a
+                        // failed join leaves him with no way back to it.
+                        Spacer(Modifier.height(8.dp))
+                        ScanPane(
+                            scanning = scanning,
+                            ssid = ssidInput,
+                            pass = passInput,
+                            onScan = { scanning = true },
+                            onScanResult = { text ->
+                                scanning = false
+                                val parsed = parseQrPayload(text)
+                                if (parsed != null) {
+                                    ssidInput = parsed.ssid
+                                    passInput = parsed.pass
+                                    if (parsed.ip.isNotBlank()) {
+                                        addressInput = parsed.ip
+                                        session.connectToAddress(parsed.ip, parsed.port)
+                                    } else {
+                                        session.showScanWithoutAddress()
+                                    }
+                                }
+                            },
+                            onScanCancel = { scanning = false },
+                            onSsid = { ssidInput = it },
+                            onPass = { passInput = it },
+                            onJoin = { session.joinHotspot(ssidInput.trim(), passInput) },
+                            address = addressInput,
+                            onAddress = { addressInput = it },
+                            onConnectAddress = { session.connectToAddress(addressInput) }
+                        )
+                    }
                     if (session.hsRole == "host") {
                         OutlinedButton(onClick = { session.stopHotspot(); session.reset() }) { Text("قفل نقطة الاتصال") }
                     } else {
@@ -536,8 +568,34 @@ private fun ScanPane(
             color = p.textDim
         )
         Spacer(Modifier.height(10.dp))
+        var scanNote by remember { mutableStateOf<String?>(null) }
+        val hasCamera = remember {
+            ctx.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY)
+        }
         if (scanning) {
-            QrScanner(onResult = onScanResult, onCancel = onScanCancel)
+            if (!hasCamera) {
+                Text(
+                    "مفيش كاميرا متاحة للتطبيق على الجهاز ده — استخدم الأزرار تحت.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = p.accent2
+                )
+            } else {
+                QrScanner(onResult = onScanResult, onCancel = onScanCancel)
+            }
+            Spacer(Modifier.height(8.dp))
+            QrPhotoButton(
+                onResult = { text -> scanNote = null; onScanResult(text) },
+                onError = { msg -> scanNote = msg }
+            )
+            val note = scanNote
+            if (note != null) {
+                Spacer(Modifier.height(6.dp))
+                Text(note, style = MaterialTheme.typography.labelSmall, color = p.accent2)
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = onScanCancel, modifier = Modifier.fillMaxWidth()) {
+                Text("إلغاء المسح")
+            }
         } else {
             Button(onClick = onScan, modifier = Modifier.fillMaxWidth()) {
                 Text("امسح كود الجهاز التاني", color = androidx.compose.ui.graphics.Color.White)
