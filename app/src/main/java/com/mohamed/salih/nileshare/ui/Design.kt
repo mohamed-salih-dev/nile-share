@@ -55,19 +55,32 @@ data class AppPalette(
     val navBg: Color
 )
 
+/**
+ * His design's palette, taken exactly from the design project he sent:
+ * deep navy space background, electric blue, cyan and the green "go" accent.
+ */
 val DarkPalette = AppPalette(
-    bgTop = Color(0xFF050B2E),
-    bgMid = Color(0xFF0A1C5C),
-    bgBottom = Color(0xFF01030F),
-    card = Color(0x1FFFFFFF),
-    cardTop = Color(0x33FFFFFF),
-    cardBorder = Color(0x4DD6E4FF),
-    text = Color(0xFFF2F6FF),
-    textDim = Color(0xFF9FB3D9),
-    accent = Color(0xFF3FA9FF),
-    accent2 = Color(0xFF35E36B),
-    navBg = Color(0xE6050B2E)
+    bgTop = Color(0xFF07194F),
+    bgMid = Color(0xFF020B2E),
+    bgBottom = Color(0xFF01061C),
+    card = Color(0xF2020B2E),
+    cardTop = Color(0xF207194F),
+    cardBorder = Color(0xFF1E6BFF),
+    text = Color(0xFFFFFFFF),
+    textDim = Color(0xFF9FB6E8),
+    accent = Color(0xFF00D4FF),
+    accent2 = Color(0xFF22E584),
+    navBg = Color(0xEB020B2E)
 )
+
+/** The tile colours from his design, kept here so screens agree on them. */
+val DesignBlue = Color(0xFF0A3DFF)
+val DesignCyan = Color(0xFF00D4FF)
+val DesignGreen = Color(0xFF22E584)
+val DesignPurple = Color(0xFF8B2FE0)
+val DesignMagenta = Color(0xFFD81B9A)
+val DesignOrange = Color(0xFFFF8A00)
+val DesignTeal = Color(0xFF00C2A8)
 
 val LightPalette = AppPalette(
     bgTop = Color(0xFFEAF1FF),
@@ -122,8 +135,9 @@ fun GlassCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
     Column(
         modifier
             .clip(RoundedCornerShape(24.dp))
-            .background(Brush.verticalGradient(listOf(p.cardTop, p.card)))
-            .border(1.dp, p.cardBorder, RoundedCornerShape(24.dp))
+            .background(Brush.linearGradient(listOf(p.cardTop, p.card)))
+            // The cyan-to-green glowing edge from his design.
+            .border(1.5.dp, Brush.linearGradient(listOf(p.accent, p.accent2)), RoundedCornerShape(24.dp))
             .padding(16.dp),
         content = content
     )

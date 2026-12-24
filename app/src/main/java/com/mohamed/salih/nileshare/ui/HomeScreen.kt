@@ -119,13 +119,13 @@ private data class TileSpec(
 )
 
 private val tiles = listOf(
-    TileSpec("إرسال الصور", "send:image", Color(0xFF8B3DFF), R.drawable.ic_photo),
-    TileSpec("إرسال الفيديوهات", "send:video", Color(0xFF22C55E), R.drawable.ic_video),
-    TileSpec("إرسال التطبيقات APK", "send:apk", Color(0xFFF97316), R.drawable.ic_apps),
-    TileSpec("إرسال المستندات", "send:docs", Color(0xFF2F6BFF), R.drawable.ic_text),
-    TileSpec("الملفات الصوتية", "send:audio", Color(0xFF14B8A6), R.drawable.ic_audio),
-    TileSpec("استقبال الملفات", "receive", Color(0xFF7C3AED), R.drawable.ic_folder),
-    TileSpec("مشاركة الروابط", "send:docs", Color(0xFF2563EB), R.drawable.ic_link),
+    TileSpec("إرسال الصور", "send:image", Color(0xFF8B2FE0), R.drawable.ic_photo),
+    TileSpec("إرسال الفيديوهات", "send:video", Color(0xFF00C853), R.drawable.ic_video),
+    TileSpec("إرسال التطبيقات APK", "send:apk", Color(0xFFFF8A00), R.drawable.ic_apps),
+    TileSpec("إرسال المستندات", "send:docs", Color(0xFF0A3DFF), R.drawable.ic_text),
+    TileSpec("الملفات الصوتية", "send:audio", Color(0xFF00C2A8), R.drawable.ic_audio),
+    TileSpec("استقبال الملفات", "receive", Color(0xFFD81B9A), R.drawable.ic_folder),
+    TileSpec("مشاركة الروابط", "send:docs", Color(0xFF1565FF), R.drawable.ic_link),
     TileSpec("مع الأصدقاء", "menu", Color(0xFF16A34A), R.drawable.ic_friends)
 )
 
