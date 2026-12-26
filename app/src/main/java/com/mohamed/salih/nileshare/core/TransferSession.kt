@@ -404,7 +404,7 @@ class TransferSession(private val ctx: Context) {
                         }
                         continue
                     }
-                    if (link != null || connecting) {
+                    if (liveLink() != null || connecting) {
                         try {
                             s.close()
                         } catch (e: Exception) {
@@ -490,7 +490,7 @@ class TransferSession(private val ctx: Context) {
     }
 
     private fun onLanFound(hosts: List<String>) {
-        if (link != null || connecting) return
+        if (liveLink() != null || connecting) return
         connecting = true
         Thread {
             // The other phone may have bound a fallback port; try the range.
@@ -1022,7 +1022,7 @@ class TransferSession(private val ctx: Context) {
     private fun onConnection(info: WifiP2pInfo?) {
         if (info == null || !info.groupFormed) return
         isGroupOwner = info.isGroupOwner
-        if (link != null || connecting) return
+        if (liveLink() != null || connecting) return
         if (info.isGroupOwner) {
             // The shared listener accepts the other phone and runs the handshake.
             phase = "linking"

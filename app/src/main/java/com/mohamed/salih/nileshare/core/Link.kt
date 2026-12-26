@@ -38,6 +38,14 @@ class Link private constructor(
     @Volatile var cancelled = false
 
     /**
+     * True once this connection can no longer carry anything: the peer said
+     * BYE, the stream ended, or we closed it. A finished connection must never
+     * look alive, or the listener keeps refusing the next phone.
+     */
+    @Volatile var ended = false
+        private set
+
+    /**
      * The other phone's address on this socket. The receive side dials this
      * back when he accepts, so the transfer never depends on this socket
      * staying open.
@@ -51,7 +59,9 @@ class Link private constructor(
 
     /** False once the peer or this end has closed the socket. */
     val alive: Boolean
-        get() = try {
+        get() = if (ended) {
+            false
+        } else try {
             val s = socket ?: return true
             s.isConnected && !s.isClosed && !s.isInputShutdown && !s.isOutputShutdown
         } catch (e: Exception) {
@@ -165,6 +175,12 @@ class Link private constructor(
         output.flush()
     }
 
+    /** Ends one batch of files. The connection stays open for chat after it. */
+    fun sendDone() {
+        output.writeUTF("DONE")
+        output.flush()
+    }
+
     fun sendChat(text: String) {
         output.writeUTF("CHAT")
         output.writeUTF(text)
@@ -202,8 +218,7 @@ class Link private constructor(
             }
             output.flush()
         }
-        output.writeUTF("DONE")
-        output.flush()
+        sendDone()
     }
 
     /** Blocking read loop. Returns when the peer sends DONE/BYE or the socket closes. */
@@ -223,6 +238,7 @@ class Link private constructor(
             val type = try {
                 input.readUTF()
             } catch (e: Exception) {
+                ended = true
                 return
             }
             when (type) {
@@ -263,8 +279,17 @@ class Link private constructor(
                 "REJECT" -> onDecision(false)
                 "CHAT" -> onChat(input.readUTF())
                 "ACK" -> onAck()
-                "DONE", "BYE" -> return
-                else -> return
+                // DONE closes one batch of files, not the connection: the chat
+                // carries on over the same socket afterwards.
+                "DONE" -> Unit
+                "BYE" -> {
+                    ended = true
+                    return
+                }
+                else -> {
+                    ended = true
+                    return
+                }
             }
         }
     }
@@ -279,6 +304,7 @@ class Link private constructor(
     }
 
     fun close() {
+        ended = true
         try {
             socket?.close()
             output.close()
