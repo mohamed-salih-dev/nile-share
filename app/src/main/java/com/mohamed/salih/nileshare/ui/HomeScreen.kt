@@ -415,7 +415,7 @@ private fun HomeHero() {
             )
         }
         // purple music note
-        tile(w * 0.645f, h * 0.100f, w * 0.080f) { gx, gy, gs ->
+        tile(w * 0.612f, h * 0.100f, w * 0.080f) { gx, gy, gs ->
             drawRoundRect(
                 brush = Brush.linearGradient(listOf(Color(0xFF9A6BF5), Color(0xFF7A45E0))),
                 topLeft = Offset(gx + gs * 0.25f, gy + gs * 0.25f),
@@ -427,7 +427,7 @@ private fun HomeHero() {
             drawRect(Color.White, topLeft = Offset(gx + gs * 0.465f, gy + gs * 0.38f), size = Size(gs * 0.11f, gs * 0.03f))
         }
         // blue document, sitting on the right phone like his paper
-        tile(w * 0.695f, h * 0.520f, w * 0.080f) { gx, gy, gs ->
+        tile(w * 0.682f, h * 0.520f, w * 0.080f) { gx, gy, gs ->
             drawRoundRect(
                 brush = Brush.linearGradient(listOf(Color(0xFF6AA8FF), Color(0xFF2C6BE8))),
                 topLeft = Offset(gx + gs * 0.27f, gy + gs * 0.22f),
@@ -501,11 +501,16 @@ private fun DrawerIcon() {
         }
         drawPath(
             top,
-            Brush.verticalGradient(listOf(Color(0xFFC3B9FE), Color(0xFFA294FB)))
+            Brush.verticalGradient(listOf(Color(0xFFDDD7FF), Color(0xFFC2B6FE)))
+        )
+        // the edge where the top face meets the front face
+        drawRect(
+            color = Color(0x66FFFFFF),
+            topLeft = Offset(w * 0.185f, w * 0.398f), size = Size(w * 0.63f, w * 0.014f)
         )
         // front face
         drawRoundRect(
-            brush = Brush.verticalGradient(listOf(Color(0xFF9183F8), Color(0xFF6150E6))),
+            brush = Brush.verticalGradient(listOf(Color(0xFF8878F6), Color(0xFF5847E0))),
             topLeft = Offset(w * 0.185f, w * 0.40f), size = Size(w * 0.63f, w * 0.43f),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.045f, w * 0.045f)
         )
@@ -562,13 +567,13 @@ private fun FolderIcon() {
         )
         // the blue up arrow, rising from behind the papers
         val arrow = Path().apply {
-            moveTo(w * 0.50f, w * 0.04f)
-            lineTo(w * 0.685f, w * 0.285f)
-            lineTo(w * 0.565f, w * 0.285f)
-            lineTo(w * 0.565f, w * 0.52f)
-            lineTo(w * 0.435f, w * 0.52f)
-            lineTo(w * 0.435f, w * 0.285f)
-            lineTo(w * 0.315f, w * 0.285f)
+            moveTo(w * 0.50f, w * 0.02f)
+            lineTo(w * 0.690f, w * 0.235f)
+            lineTo(w * 0.570f, w * 0.235f)
+            lineTo(w * 0.570f, w * 0.56f)
+            lineTo(w * 0.430f, w * 0.56f)
+            lineTo(w * 0.430f, w * 0.235f)
+            lineTo(w * 0.310f, w * 0.235f)
             close()
         }
         drawPath(
@@ -581,17 +586,17 @@ private fun FolderIcon() {
         // the papers, and the orange sheet between them
         drawRoundRect(
             color = Color(0xFFF6FAFF),
-            topLeft = Offset(w * 0.235f, w * 0.245f), size = Size(w * 0.29f, w * 0.30f),
+            topLeft = Offset(w * 0.235f, w * 0.315f), size = Size(w * 0.29f, w * 0.24f),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.03f, w * 0.03f)
         )
         drawRoundRect(
             color = Color(0xFFF7B94A),
-            topLeft = Offset(w * 0.315f, w * 0.225f), size = Size(w * 0.31f, w * 0.29f),
+            topLeft = Offset(w * 0.315f, w * 0.295f), size = Size(w * 0.31f, w * 0.25f),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.03f, w * 0.03f)
         )
         drawRoundRect(
             color = Color.White,
-            topLeft = Offset(w * 0.435f, w * 0.265f), size = Size(w * 0.30f, w * 0.27f),
+            topLeft = Offset(w * 0.435f, w * 0.335f), size = Size(w * 0.30f, w * 0.22f),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.03f, w * 0.03f)
         )
         // the shorter, lighter front flap
