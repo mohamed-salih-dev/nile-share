@@ -71,6 +71,16 @@ fun HomeScreen(
     onBell: () -> Unit,
     onSettings: () -> Unit
 ) {
+    HomeContent(onOpen = onOpen, onMenu = onMenu, onBell = onBell)
+}
+
+/** The layout on its own: no Context, no prefs, so it can be rendered in a test. */
+@Composable
+fun HomeContent(
+    onOpen: (String) -> Unit,
+    onMenu: () -> Unit,
+    onBell: () -> Unit
+) {
     val p = LocalPalette.current
     Column(
         Modifier

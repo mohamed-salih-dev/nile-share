@@ -49,6 +49,18 @@ jobs:
               sys.exit(1)
           EOF
 
+      - name: Screenshots (rendered, non-blocking)
+        continue-on-error: true
+        run: ./gradlew --no-daemon recordPaparazziDebug || true
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: app/src/test/snapshots/images/**
+          if-no-files-found: warn
+
       - name: Build AAB and APK
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/app/keystore.jks
