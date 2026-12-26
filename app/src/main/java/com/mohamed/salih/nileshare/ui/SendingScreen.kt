@@ -102,13 +102,7 @@ fun SendingScreen(
         }
 
         Spacer(Modifier.height(6.dp))
-        // His artwork for the two phones and the plane.
-        Image(
-            painter = painterResource(R.drawable.send_phones),
-            contentDescription = null,
-            modifier = Modifier.fillMaxWidth().height(150.dp),
-            contentScale = ContentScale.Fit
-        )
+        PhonesIllustration()
 
         Spacer(Modifier.height(6.dp))
         Row(

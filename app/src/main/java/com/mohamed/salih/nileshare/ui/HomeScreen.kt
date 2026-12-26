@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -87,39 +88,24 @@ fun HomeContent(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
     ) {
-        // Header, as in his mockup: menu on the start edge, bell on the other.
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                Modifier.size(44.dp).clip(CircleShape).background(Color.White)
-                    .border(1.dp, p.cardBorder, CircleShape).clickable(onClick = onMenu),
-                contentAlignment = Alignment.Center
-            ) { Text("☰", color = MockInk, fontSize = 18.sp) }
+            CircleIcon("☰", onMenu)
             Spacer(Modifier.weight(1f))
             Text("زهاري شير", style = MaterialTheme.typography.titleMedium, color = MockInk, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
-            Box(
-                Modifier.size(44.dp).clip(CircleShape).background(Color.White)
-                    .border(1.dp, p.cardBorder, CircleShape).clickable(onClick = onBell),
-                contentAlignment = Alignment.Center
-            ) { Text("🔔", fontSize = 16.sp) }
+            CircleIcon("🔔", onBell)
         }
 
-        // The hero artwork, straight from his mockup.
-        Image(
-            painter = painterResource(R.drawable.home_hero),
-            contentDescription = null,
-            modifier = Modifier.fillMaxWidth(),
-            contentScale = ContentScale.FillWidth
-        )
+        HomeHero()
 
         Text(
             "مشاركة ملفات",
             style = MaterialTheme.typography.headlineMedium,
             color = MockInk,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center
         )
@@ -132,52 +118,293 @@ fun HomeContent(
         )
 
         Spacer(Modifier.height(12.dp))
-        // Each card is his own crop, so its gradient, shadow, 3D icon and
-        // typography are literally his; the whole card is the tap target.
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Image(
-                painter = painterResource(R.drawable.home_card_receive),
-                contentDescription = "استلام",
-                modifier = Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).clickable { onOpen("receive") },
-                contentScale = ContentScale.FillWidth
-            )
-            Image(
-                painter = painterResource(R.drawable.home_card_send),
-                contentDescription = "إرسال",
-                modifier = Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).clickable { onOpen("send:image") },
-                contentScale = ContentScale.FillWidth
-            )
+            BigCard(
+                title = "استلام",
+                lines = listOf("استقبل الملفات", "من جهاز آخر"),
+                gradient = listOf(Color(0xFF533BE7), Color(0xFF9E8DFD)),
+                arrow = Color(0xFF533BE7),
+                modifier = Modifier.weight(1f),
+                drawer = true
+            ) { onOpen("receive") }
+            BigCard(
+                title = "إرسال",
+                lines = listOf("أرسل ملفاتك", "إلى جهاز آخر"),
+                gradient = listOf(Color(0xFF2B61E7), Color(0xFF074ECE)),
+                arrow = Color(0xFF1B5AF5),
+                modifier = Modifier.weight(1f),
+                drawer = false
+            ) { onOpen("send:image") }
         }
 
         Spacer(Modifier.height(10.dp))
-        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clickable { onOpen("received") }) {
-            Image(
-                painter = painterResource(R.drawable.home_received_row),
-                contentDescription = null,
-                modifier = Modifier.fillMaxWidth(),
-                contentScale = ContentScale.FillWidth
-            )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color.White)
+                .clickable { onOpen("received") }
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FolderBadge()
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text("ملفاتي المستلمة", style = MaterialTheme.typography.titleSmall, color = MockInk, fontWeight = FontWeight.Bold)
+                Text("عرض الملفات المحفوظة", style = MaterialTheme.typography.labelSmall, color = MockMuted)
+            }
+            Text("‹", color = MockMuted, fontSize = 20.sp)
+        }
+
+        Spacer(Modifier.height(8.dp))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ShieldBadge()
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text("آمن وسريع", style = MaterialTheme.typography.bodySmall, color = MockInk, fontWeight = FontWeight.Bold)
+                Text("مشاركة مباشرة بدون إنترنت", style = MaterialTheme.typography.labelSmall, color = MockMuted)
+            }
         }
 
         Spacer(Modifier.height(6.dp))
-        Image(
-            painter = painterResource(R.drawable.home_safe_row),
-            contentDescription = null,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            contentScale = ContentScale.FillWidth
-        )
+        WaveArt()
+    }
+}
 
-        Spacer(Modifier.height(8.dp))
-        // The layered wave from his mockup sits behind the bottom bar area.
-        Image(
-            painter = painterResource(R.drawable.home_wave),
-            contentDescription = null,
-            modifier = Modifier.fillMaxWidth(),
-            contentScale = ContentScale.FillWidth
+@Composable
+private fun CircleIcon(glyph: String, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Box(
+        Modifier.size(44.dp).clip(CircleShape).background(Color.White)
+            .border(1.dp, p.cardBorder, CircleShape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { Text(glyph, color = MockInk, fontSize = 18.sp) }
+}
+
+/** Two glossy phones, the paper plane with its trail and four floating file icons. */
+@Composable
+private fun HomeHero() {
+    Canvas(Modifier.fillMaxWidth().height(210.dp)) {
+        val w = size.width
+        val h = size.height
+        val cx = w / 2f
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(MockBlue.copy(alpha = 0.18f), Color.Transparent),
+                center = Offset(cx, h * 0.55f),
+                radius = h * 0.85f
+            ),
+            radius = h * 0.85f,
+            center = Offset(cx, h * 0.55f)
         )
+        fun phone(left: Boolean) {
+            val pw = w * 0.15f
+            val ph = h * 0.62f
+            val x = if (left) w * 0.16f else w * 0.69f
+            val y = h * 0.22f
+            drawRoundRect(
+                brush = Brush.verticalGradient(listOf(Color(0xFF4C86FF), Color(0xFF1B4ED8))),
+                topLeft = Offset(x, y), size = Size(pw, ph),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(18f, 18f)
+            )
+            // Glass screen.
+            drawRoundRect(
+                brush = Brush.verticalGradient(listOf(Color(0xFF8FB8FF), Color(0xFF3B78F0))),
+                topLeft = Offset(x + pw * 0.10f, y + ph * 0.10f),
+                size = Size(pw * 0.80f, ph * 0.72f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(12f, 12f)
+            )
+            // Highlight streak.
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.35f),
+                topLeft = Offset(x + pw * 0.18f, y + ph * 0.16f),
+                size = Size(pw * 0.22f, ph * 0.44f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(6f, 6f)
+            )
+            // Ground glow.
+            drawOval(
+                color = MockBlue.copy(alpha = 0.14f),
+                topLeft = Offset(x - pw * 0.18f, y + ph * 0.92f),
+                size = Size(pw * 1.36f, h * 0.10f)
+            )
+        }
+        phone(true)
+        phone(false)
+        // The plane with a trail.
+        val plane = Path().apply {
+            moveTo(cx - w * 0.06f, h * 0.44f)
+            lineTo(cx + w * 0.09f, h * 0.30f)
+            lineTo(cx + w * 0.03f, h * 0.52f)
+            close()
+        }
+        drawPath(plane, Color(0xFF1B5AF5))
+        drawLine(
+            color = Color(0xFF7FA8FF),
+            start = Offset(cx - w * 0.14f, h * 0.50f),
+            end = Offset(cx - w * 0.05f, h * 0.45f),
+            strokeWidth = 4f
+        )
+        // Four floating file-type icons.
+        val icons = listOf(
+            Triple(w * 0.34f, h * 0.20f, Color(0xFF2FBF71)),
+            Triple(w * 0.44f, h * 0.14f, Color(0xFFE23B3B)),
+            Triple(w * 0.55f, h * 0.16f, Color(0xFF8B2FE0)),
+            Triple(w * 0.62f, h * 0.26f, Color(0xFF3A75F3))
+        )
+        icons.forEach { (x, y, c) ->
+            drawRoundRect(
+                color = Color.White,
+                topLeft = Offset(x, y), size = Size(w * 0.07f, w * 0.07f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(10f, 10f)
+            )
+            drawRoundRect(
+                color = c,
+                topLeft = Offset(x + w * 0.014f, y + w * 0.014f),
+                size = Size(w * 0.042f, w * 0.042f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(6f, 6f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun BigCard(
+    title: String,
+    lines: List<String>,
+    gradient: List<Color>,
+    arrow: Color,
+    modifier: Modifier = Modifier,
+    drawer: Boolean,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(26.dp)
+    Column(
+        modifier
+            .shadow(16.dp, shape, ambientColor = Color(0x332B3AA0), spotColor = Color(0x332B3AA0))
+            .clip(shape)
+            .background(Brush.verticalGradient(gradient))
+            .clickable(onClick = onClick)
+            .padding(vertical = 16.dp, horizontal = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier.size(72.dp).clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.22f)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (drawer) DrawerIcon() else FolderIcon()
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(title, style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.ExtraBold)
+        lines.forEach {
+            Text(it, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.92f))
+        }
+        Spacer(Modifier.height(12.dp))
+        Box(
+            Modifier.size(34.dp).clip(CircleShape).background(arrow),
+            contentAlignment = Alignment.Center
+        ) { Text("‹", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+    }
+}
+
+@Composable
+private fun DrawerIcon() {
+    Canvas(Modifier.size(48.dp)) {
+        val w = size.width
+        drawRoundRect(
+            color = Color(0xFF6A50F0),
+            topLeft = Offset(w * 0.12f, w * 0.30f), size = Size(w * 0.76f, w * 0.46f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(8f, 8f)
+        )
+        drawRoundRect(
+            color = Color(0xFF8B77FF),
+            topLeft = Offset(w * 0.20f, w * 0.18f), size = Size(w * 0.60f, w * 0.26f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(8f, 8f)
+        )
+        // The down arrow on the drawer.
+        val p = Path().apply {
+            moveTo(w * 0.50f, w * 0.34f)
+            lineTo(w * 0.50f, w * 0.56f)
+            moveTo(w * 0.40f, w * 0.48f)
+            lineTo(w * 0.50f, w * 0.58f)
+            lineTo(w * 0.60f, w * 0.48f)
+        }
+        drawPath(p, Color.White, style = Stroke(width = 5f))
+    }
+}
+
+@Composable
+private fun FolderIcon() {
+    Canvas(Modifier.size(48.dp)) {
+        val w = size.width
+        drawRoundRect(
+            brush = Brush.verticalGradient(listOf(Color(0xFF7FB0FF), Color(0xFF2B61E7))),
+            topLeft = Offset(w * 0.10f, w * 0.26f), size = Size(w * 0.80f, w * 0.50f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(8f, 8f)
+        )
+        drawRoundRect(
+            color = Color(0xFFBBD5FF),
+            topLeft = Offset(w * 0.16f, w * 0.18f), size = Size(w * 0.34f, w * 0.16f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(6f, 6f)
+        )
+    }
+}
+
+@Composable
+private fun FolderBadge() {
+    Box(
+        Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFE8F0FF)),
+        contentAlignment = Alignment.Center
+    ) { FolderIcon() }
+}
+
+@Composable
+private fun ShieldBadge() {
+    Canvas(Modifier.size(30.dp)) {
+        val w = size.width
+        val p = Path().apply {
+            moveTo(w * 0.5f, 0f)
+            lineTo(w, w * 0.22f)
+            lineTo(w * 0.86f, w * 0.70f)
+            lineTo(w * 0.5f, w)
+            lineTo(w * 0.14f, w * 0.70f)
+            lineTo(0f, w * 0.22f)
+            close()
+        }
+        drawPath(p, MockGreen)
+        val tick = Path().apply {
+            moveTo(w * 0.30f, w * 0.48f)
+            lineTo(w * 0.45f, w * 0.64f)
+            lineTo(w * 0.72f, w * 0.34f)
+        }
+        drawPath(tick, Color.White, style = Stroke(width = 4f))
+    }
+}
+
+/** The layered wave that closes his mockup. */
+@Composable
+private fun WaveArt() {
+    Canvas(Modifier.fillMaxWidth().height(90.dp)) {
+        val w = size.width
+        val h = size.height
+        fun wave(topFraction: Float, color: Color) {
+            val p = Path().apply {
+                moveTo(0f, h * topFraction)
+                cubicTo(w * 0.25f, h * (topFraction - 0.25f), w * 0.62f, h * (topFraction + 0.30f), w, h * (topFraction - 0.10f))
+                lineTo(w, h)
+                lineTo(0f, h)
+                close()
+            }
+            drawPath(p, color)
+        }
+        wave(0.55f, MockWave.copy(alpha = 0.35f))
+        wave(0.75f, MockWave.copy(alpha = 0.75f))
     }
 }
 
