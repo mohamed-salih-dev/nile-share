@@ -102,7 +102,10 @@ fun AppRoot(
         if (incoming.isNotEmpty()) route = "receive"
     }
 
-    CompositionLocalProvider(LocalPalette provides palette) {
+    CompositionLocalProvider(
+        LocalPalette provides palette,
+        androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr
+    ) {
         Backdrop {
             if (welcome) {
                 WelcomeScreen {
@@ -150,7 +153,7 @@ fun AppRoot(
                                 ) {
                                     BottomTab("⚙", stringResource(R.string.tab_settings), false) { route = "settings" }
                                     BottomTab("⌂", stringResource(R.string.nav_home), tab == 0) { tab = 0; route = "" }
-                                    BottomTab("ⓘ", stringResource(R.string.tab_about), false) { route = "about" }
+                                    BottomTab("ⓘ", "حول التطبيق", false) { route = "about" }
                                 }
                             }
                         }
