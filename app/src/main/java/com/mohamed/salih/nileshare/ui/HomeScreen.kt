@@ -287,33 +287,33 @@ private fun HomeHero() {
                 )
             }
         }
-        phone(w * 0.13f, 10f)
-        phone(w * 0.66f, -10f)
+        phone(w * 0.13f, -9f)
+        phone(w * 0.66f, 9f)
 
-        val px = cx + w * 0.06f
-        val py = h * 0.30f
+        val px = cx - w * 0.01f
+        val py = h * 0.34f
         val trail = Path().apply {
-            moveTo(cx - w * 0.22f, h * 0.52f)
-            cubicTo(cx - w * 0.08f, h * 0.50f, cx - w * 0.02f, h * 0.40f, px - w * 0.03f, py + h * 0.05f)
+            moveTo(cx - w * 0.17f, h * 0.50f)
+            cubicTo(cx - w * 0.06f, h * 0.49f, cx - w * 0.02f, h * 0.42f, px - w * 0.02f, py + h * 0.03f)
         }
         drawPath(
             trail,
             brush = Brush.horizontalGradient(
                 listOf(Color(0x00FFFFFF), Color(0xE6FFFFFF))
             ),
-            style = Stroke(width = 12f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            style = Stroke(width = 8f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
         )
         val plane = Path().apply {
             moveTo(px, py)
-            lineTo(px + w * 0.13f, py + h * 0.05f)
-            lineTo(px + w * 0.01f, py + h * 0.17f)
+            lineTo(px + w * 0.085f, py + h * 0.035f)
+            lineTo(px + w * 0.005f, py + h * 0.115f)
             close()
         }
         drawPath(plane, Color(0xFF1B5AF5))
         val fold = Path().apply {
-            moveTo(px + w * 0.01f, py + h * 0.17f)
-            lineTo(px + w * 0.05f, py + h * 0.07f)
-            lineTo(px + w * 0.035f, py + h * 0.115f)
+            moveTo(px + w * 0.005f, py + h * 0.115f)
+            lineTo(px + w * 0.035f, py + h * 0.05f)
+            lineTo(px + w * 0.024f, py + h * 0.08f)
             close()
         }
         drawPath(fold, Color(0xFF8FB4FF))
@@ -337,10 +337,10 @@ private fun HomeHero() {
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(6f, 6f)
             )
         }
-        tile(w * 0.30f, h * 0.10f, w * 0.090f, Color(0xFF2FBF71))
-        tile(w * 0.42f, h * 0.05f, w * 0.105f, Color(0xFFE23B3B))
-        tile(w * 0.545f, h * 0.09f, w * 0.090f, Color(0xFF8B2FE0))
-        tile(w * 0.615f, h * 0.20f, w * 0.075f, Color(0xFF3A75F3))
+        tile(w * 0.255f, h * 0.14f, w * 0.072f, Color(0xFF2FBF71))
+        tile(w * 0.375f, h * 0.06f, w * 0.082f, Color(0xFFE23B3B))
+        tile(w * 0.520f, h * 0.10f, w * 0.072f, Color(0xFF8B2FE0))
+        tile(w * 0.625f, h * 0.19f, w * 0.062f, Color(0xFF3A75F3))
     }
 }
 
