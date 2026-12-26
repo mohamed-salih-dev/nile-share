@@ -78,6 +78,7 @@ fun AppRoot(
         "send-connect" -> stringResource(R.string.send_title)
         "receive" -> stringResource(R.string.tile_receive)
         "nearby" -> "الأجهزة القريبة"
+        "received" -> "ملفاتي المستلمة"
         "chat" -> stringResource(R.string.chat_title)
         "notif" -> stringResource(R.string.notif_title)
         "receive" -> stringResource(R.string.receive_title)
@@ -174,6 +175,7 @@ fun AppRoot(
                                 onChat = { route = "chat" }
                             ) { route = "" }
                             route == "nearby" -> NearbyScreen(session, mode = "send", onChat = { route = "chat" }) { route = "" }
+                            route == "received" -> ReceivedScreen(prefs)
                             route == "chat" -> ChatScreen(session) { route = "" }
                             route == "notif" -> NotificationsScreen()
                             route == "receive" -> ReceiveScreen(prefs, incoming) {

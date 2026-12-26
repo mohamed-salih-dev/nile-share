@@ -174,7 +174,7 @@ fun HomeScreen(
                 .clip(RoundedCornerShape(20.dp))
                 .background(Color.White)
                 .border(1.dp, p.cardBorder, RoundedCornerShape(20.dp))
-                .clickable { onOpen("myfiles") }
+                .clickable { onOpen("received") }
                 .padding(horizontal = 14.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
