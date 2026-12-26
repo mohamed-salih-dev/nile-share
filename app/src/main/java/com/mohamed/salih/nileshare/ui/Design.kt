@@ -430,8 +430,9 @@ fun WaveBackdrop(modifier: Modifier = Modifier) {
             }
             drawPath(path, colour)
         }
-        wave(0.34f, MockWave.copy(alpha = 0.30f))
-        wave(0.58f, MockWave.copy(alpha = 0.72f))
+        wave(0.30f, Color(0xFF7C9CF6))
+        wave(0.55f, Color(0xFF2F5BE8))
+        wave(0.78f, Color(0xFF1B44C9))
     }
 }
 
@@ -513,16 +514,22 @@ private fun BarTab(kind: Int, label: String, active: Boolean, onClick: () -> Uni
                 2 -> {
                     drawPath(
                         Path().apply {
-                            moveTo(w * 0.5f, w * 0.08f)
-                            lineTo(w * 0.94f, w * 0.46f)
-                            lineTo(w * 0.80f, w * 0.46f)
-                            lineTo(w * 0.80f, w * 0.92f)
-                            lineTo(w * 0.20f, w * 0.92f)
-                            lineTo(w * 0.20f, w * 0.46f)
-                            lineTo(w * 0.06f, w * 0.46f)
+                            moveTo(w * 0.50f, w * 0.10f)
+                            lineTo(w * 0.92f, w * 0.44f)
+                            lineTo(w * 0.82f, w * 0.44f)
+                            lineTo(w * 0.82f, w * 0.90f)
+                            lineTo(w * 0.18f, w * 0.90f)
+                            lineTo(w * 0.18f, w * 0.44f)
+                            lineTo(w * 0.08f, w * 0.44f)
                             close()
                         },
                         tint
+                    )
+                    drawRoundRect(
+                        color = Color.White,
+                        topLeft = Offset(w * 0.41f, w * 0.62f),
+                        size = Size(w * 0.18f, w * 0.28f),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.03f, w * 0.03f)
                     )
                 }
                 else -> {
