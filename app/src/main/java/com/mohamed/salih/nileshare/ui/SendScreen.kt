@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -35,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -100,6 +103,13 @@ fun SendScreen(prefs: Prefs, initialCat: String = "image", onContinue: (List<Uri
     val total = pickedUris.size + pickedApps.size
 
     Column(Modifier.fillMaxSize()) {
+        // His folder illustration, straight from the mockup.
+        Image(
+            painter = painterResource(R.drawable.pick_folder),
+            contentDescription = null,
+            modifier = Modifier.fillMaxWidth().height(170.dp),
+            contentScale = ContentScale.Fit
+        )
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(

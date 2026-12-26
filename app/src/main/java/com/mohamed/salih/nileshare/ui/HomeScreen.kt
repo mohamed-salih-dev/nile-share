@@ -101,7 +101,7 @@ fun HomeScreen(
         Image(
             painter = painterResource(R.drawable.home_hero),
             contentDescription = null,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            modifier = Modifier.fillMaxWidth(),
             contentScale = ContentScale.FillWidth
         )
 
@@ -122,20 +122,24 @@ fun HomeScreen(
         )
 
         Spacer(Modifier.height(12.dp))
-        // The two cards exactly as drawn in his mockup, with two hit areas on
-        // top: the left card is «استلام», the right one is «إرسال».
-        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        // Each card is his own crop, so its gradient, shadow, 3D icon and
+        // typography are literally his; the whole card is the tap target.
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Image(
-                painter = painterResource(R.drawable.home_cards),
-                contentDescription = null,
-                modifier = Modifier.fillMaxWidth(),
+                painter = painterResource(R.drawable.home_card_receive),
+                contentDescription = "استلام",
+                modifier = Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).clickable { onOpen("receive") },
                 contentScale = ContentScale.FillWidth
             )
-            Row(Modifier.matchParentSize()) {
-                Box(Modifier.weight(1f).fillMaxHeight().clickable { onOpen("receive") })
-                Spacer(Modifier.width(10.dp))
-                Box(Modifier.weight(1f).fillMaxHeight().clickable { onOpen("send:image") })
-            }
+            Image(
+                painter = painterResource(R.drawable.home_card_send),
+                contentDescription = "إرسال",
+                modifier = Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).clickable { onOpen("send:image") },
+                contentScale = ContentScale.FillWidth
+            )
         }
 
         Spacer(Modifier.height(10.dp))

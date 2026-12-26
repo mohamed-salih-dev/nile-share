@@ -1,6 +1,7 @@
 package com.mohamed.salih.nileshare.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,13 +31,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mohamed.salih.nileshare.R
 import com.mohamed.salih.nileshare.core.FileProgress
 import com.mohamed.salih.nileshare.core.TransferSession
 
@@ -98,7 +102,13 @@ fun SendingScreen(
         }
 
         Spacer(Modifier.height(6.dp))
-        PhonesIllustration()
+        // His artwork for the two phones and the plane.
+        Image(
+            painter = painterResource(R.drawable.send_phones),
+            contentDescription = null,
+            modifier = Modifier.fillMaxWidth().height(150.dp),
+            contentScale = ContentScale.Fit
+        )
 
         Spacer(Modifier.height(6.dp))
         Row(
