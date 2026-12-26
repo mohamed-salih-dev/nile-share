@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,8 +66,37 @@ fun HomeScreen(
     onBell: () -> Unit,
     onSettings: () -> Unit
 ) {
+    HomeBody(device, prefs.history().firstOrNull(), onOpen, onMenu, onBell, onSettings)
+}
+
+/**
+ * The home screen with no stored state, in the dark design, so the JVM renderer
+ * can draw the real composables instead of me drawing blind.
+ */
+@Composable
+fun HomePreview(
+    device: DeviceInfo = DeviceInfo("Pixel 5", "Android 14", "Orange", 82, "Wi-Fi"),
+    last: HistoryEntry? = null
+) {
+    CompositionLocalProvider(LocalPalette provides DarkPalette) {
+        NileShareTheme(themeMode = 2) {
+            Backdrop {
+                HomeBody(device, last, {}, {}, {}, {})
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeBody(
+    device: DeviceInfo,
+    last: HistoryEntry?,
+    onOpen: (String) -> Unit,
+    onMenu: () -> Unit,
+    onBell: () -> Unit,
+    onSettings: () -> Unit
+) {
     val p = LocalPalette.current
-    val last = prefs.history().firstOrNull()
 
     LazyColumn(
         Modifier.fillMaxSize(),
