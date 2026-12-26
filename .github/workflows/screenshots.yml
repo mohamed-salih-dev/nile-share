@@ -39,6 +39,13 @@ jobs:
           print(open(p, encoding='utf-8').read()[:200])
           EOF
 
+      # The render test lives outside the app's test source set so the release
+      # build never has to compile it; this copy is where it belongs.
+      - name: Place the render test
+        run: |
+          mkdir -p app/src/test/java/com/mohamed/salih/nileshare/screenshots
+          cp tools/screenshots/HomeScreenshotTest.kt app/src/test/java/com/mohamed/salih/nileshare/screenshots/HomeScreenshotTest.kt
+
       - name: Render the screens
         run: ./gradlew --no-daemon recordPaparazziDebug
 
