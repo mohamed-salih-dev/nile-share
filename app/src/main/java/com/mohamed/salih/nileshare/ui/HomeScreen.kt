@@ -6,6 +6,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.Path
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -68,46 +71,193 @@ fun HomeScreen(
     val p = LocalPalette.current
     val last = prefs.history().firstOrNull()
 
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
     ) {
-        item { Header(onMenu, onBell, onSettings) }
-        item { DeviceCard(device) }
-        item { SendHero(onOpen) }
-        item {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(p.card)
-                    .border(1.dp, p.cardBorder, RoundedCornerShape(20.dp))
-                    .clickable { onOpen("myfiles") }
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Brush.linearGradient(listOf(p.accent, p.accent2))),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(painterResource(R.drawable.ic_folder), contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                }
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    stringResource(R.string.myfiles_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = p.text,
-                    modifier = Modifier.weight(1f)
-                )
+        // Header: menu, bell, and the app name.
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).background(Color.White)
+                    .border(1.dp, p.cardBorder, CircleShape).clickable(onClick = onMenu),
+                contentAlignment = Alignment.Center
+            ) { Text("☰", color = p.text, fontSize = 18.sp) }
+            Spacer(Modifier.weight(1f))
+            Text(
+                "زهاري شير",
+                style = MaterialTheme.typography.titleMedium,
+                color = p.text,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.weight(1f))
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).background(Color.White)
+                    .border(1.dp, p.cardBorder, CircleShape).clickable(onClick = onBell),
+                contentAlignment = Alignment.Center
+            ) { Text("🔔", fontSize = 16.sp) }
+        }
+
+        Spacer(Modifier.height(14.dp))
+        // The illustration and the two lines from his mockup.
+        Canvas(Modifier.fillMaxWidth().height(150.dp)) {
+            val w = size.width
+            val h = size.height
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(MockBlue.copy(alpha = 0.16f), Color.Transparent),
+                    center = Offset(w / 2f, h * 0.5f),
+                    radius = h * 0.9f
+                ),
+                radius = h * 0.9f,
+                center = Offset(w / 2f, h * 0.5f)
+            )
+            val plane = Path().apply {
+                moveTo(w * 0.38f, h * 0.44f)
+                lineTo(w * 0.66f, h * 0.26f)
+                lineTo(w * 0.56f, h * 0.56f)
+                close()
+            }
+            drawPath(plane, MockBlue)
+            drawRoundRect(
+                brush = Brush.verticalGradient(listOf(MockBlue, MockBlueLight)),
+                topLeft = Offset(w * 0.10f, h * 0.18f),
+                size = Size(w * 0.17f, h * 0.62f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(16f, 16f)
+            )
+            drawRoundRect(
+                brush = Brush.verticalGradient(listOf(MockBlueLight, MockBlue)),
+                topLeft = Offset(w * 0.73f, h * 0.18f),
+                size = Size(w * 0.17f, h * 0.62f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(16f, 16f)
+            )
+        }
+        Text(
+            "مشاركة ملفات",
+            style = MaterialTheme.typography.headlineMedium,
+            color = p.text,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center
+        )
+        Text(
+            "شارك بسهولة.. بسرعة وأمان",
+            style = MaterialTheme.typography.bodySmall,
+            color = p.textDim,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center
+        )
+
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            BigCard(
+                title = "استلام",
+                subtitle = "استقبل الملفات من جهاز آخر",
+                tint = MockViolet,
+                icon = "⬇",
+                modifier = Modifier.weight(1f)
+            ) { onOpen("receive") }
+            BigCard(
+                title = "إرسال",
+                subtitle = "أرسل ملفاتك إلى جهاز آخر",
+                tint = MockBlue,
+                icon = "⬆",
+                modifier = Modifier.weight(1f)
+            ) { onOpen("send:image") }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color.White)
+                .border(1.dp, p.cardBorder, RoundedCornerShape(20.dp))
+                .clickable { onOpen("myfiles") }
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFEAF1FF)),
+                contentAlignment = Alignment.Center
+            ) { Text("📁", fontSize = 16.sp) }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text("ملفاتي المستلمة", style = MaterialTheme.typography.titleSmall, color = p.text)
+                Text("عرض الملفات المحفوظة", style = MaterialTheme.typography.labelSmall, color = p.textDim)
+            }
+            Text("‹", color = p.textDim, fontSize = 20.sp)
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier.size(30.dp).clip(CircleShape).background(Color(0xFFDFF7E8)),
+                contentAlignment = Alignment.Center
+            ) { Text("✓", color = MockGreen, fontSize = 14.sp) }
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text("آمن وسريع", style = MaterialTheme.typography.bodySmall, color = p.text, fontWeight = FontWeight.Bold)
+                Text("مشاركة مباشرة بدون إنترنت", style = MaterialTheme.typography.labelSmall, color = p.textDim)
             }
         }
-        item { CategoryTiles(onOpen) }
-        item { LastOp(last) }
-        item { Spacer(Modifier.height(8.dp)) }
+
+        if (last != null) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "آخر عملية: ${last.title}",
+                style = MaterialTheme.typography.labelSmall,
+                color = p.textDim,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun BigCard(
+    title: String,
+    subtitle: String,
+    tint: Color,
+    icon: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(24.dp)
+    Column(
+        modifier
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(tint.copy(alpha = 0.16f), Color.White)))
+            .border(1.dp, tint.copy(alpha = 0.25f), shape)
+            .clickable(onClick = onClick)
+            .padding(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier.size(54.dp).clip(RoundedCornerShape(18.dp)).background(tint.copy(alpha = 0.18f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(icon, color = tint, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(title, style = MaterialTheme.typography.titleMedium, color = MockInk, fontWeight = FontWeight.Bold)
+        Text(
+            subtitle,
+            style = MaterialTheme.typography.labelSmall,
+            color = MockMuted,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(8.dp))
+        Box(
+            Modifier.size(30.dp).clip(CircleShape).background(tint),
+            contentAlignment = Alignment.Center
+        ) { Text("›", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
     }
 }
 

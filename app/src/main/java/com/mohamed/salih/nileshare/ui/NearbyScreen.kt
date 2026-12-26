@@ -216,38 +216,20 @@ fun NearbyScreen(
                     }
                 }
 
-                "sending", "receiving" -> {
-                    Spacer(Modifier.height(10.dp))
-                    val total = if (session.bytesTotal > 0) session.bytesTotal else 1
-                    val frac = (session.bytesDone.toFloat() / total).coerceIn(0f, 1f)
-                    GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                        LinearProgressIndicator(progress = { frac }, modifier = Modifier.fillMaxWidth())
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            "${(frac * 100).toInt()}% · ${human(session.bytesDone)} من ${human(session.bytesTotal)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = p.textDim
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        OutlinedButton(onClick = { session.cancel(); onDone() }, modifier = Modifier.fillMaxWidth()) {
-                            Text("إنهاء الجلسة")
-                        }
-                    }
+                "sending", "receiving", "pulling", "offering" -> {
+                    SendingScreen(
+                        session = session,
+                        onCancel = { session.cancel(); onDone() },
+                        onDone = { session.reset(); onDone() }
+                    )
                 }
 
                 "done" -> {
-                    Spacer(Modifier.height(10.dp))
-                    GlassCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                        Text("خلص — ${human(session.bytesDone)} اتنقلوا", style = MaterialTheme.typography.titleSmall, color = p.accent2)
-                        Spacer(Modifier.height(12.dp))
-                        Button(onClick = { session.reset(); onDone() }, modifier = Modifier.fillMaxWidth()) {
-                            Text("تمام", color = androidx.compose.ui.graphics.Color.White)
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedButton(onClick = { session.reset() }, modifier = Modifier.fillMaxWidth()) {
-                            Text("ابعت حاجة تانية")
-                        }
-                    }
+                    SendingScreen(
+                        session = session,
+                        onCancel = { session.reset(); onDone() },
+                        onDone = { session.reset(); onDone() }
+                    )
                 }
 
                 else -> {

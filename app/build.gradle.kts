@@ -20,8 +20,8 @@ android {
         applicationId = "com.mohamed.salih.nileshare"
         minSdk = 23
         targetSdk = 36
-        versionCode = 46
-        versionName = "1.14.6"
+        versionCode = 47
+        versionName = "1.15.0"
         vectorDrawables { useSupportLibrary = true }
         buildConfigField("String", "ADMOB_APP_ID", "\"$admobAppId\"")
         buildConfigField("String", "ADMOB_BANNER_ID", "\"$admobBannerId\"")

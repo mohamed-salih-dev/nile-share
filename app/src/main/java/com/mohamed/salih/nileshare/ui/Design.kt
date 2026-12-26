@@ -1,6 +1,11 @@
 package com.mohamed.salih.nileshare.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -39,6 +44,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.mohamed.salih.nileshare.R
 import androidx.compose.ui.unit.sp
 
 data class AppPalette(
@@ -82,21 +88,34 @@ val DesignMagenta = Color(0xFFD81B9A)
 val DesignOrange = Color(0xFFFF8A00)
 val DesignTeal = Color(0xFF00C2A8)
 
+/**
+ * His new mockup: light blue and white, soft gradient, white cards with soft
+ * shadows and a blue gradient primary button.
+ */
 val LightPalette = AppPalette(
-    bgTop = Color(0xFFEAF1FF),
-    bgMid = Color(0xFFD9E6FF),
-    bgBottom = Color(0xFFF7FAFF),
+    bgTop = Color(0xFFEDF3FF),
+    bgMid = Color(0xFFE4EDFF),
+    bgBottom = Color(0xFFF8FBFF),
     card = Color(0xFFFFFFFF),
     cardTop = Color(0xFFFFFFFF),
-    cardBorder = Color(0x2E0B1F5C),
-    text = Color(0xFF0B1633),
-    textDim = Color(0xFF4A5A7A),
-    accent = Color(0xFF6D28D9),
-    accent2 = Color(0xFF0F9D58),
-    navBg = Color(0xF2FFFFFF)
+    cardBorder = Color(0xFFE6ECF8),
+    text = Color(0xFF16233F),
+    textDim = Color(0xFF6B7A99),
+    accent = Color(0xFF2F6BFF),
+    accent2 = Color(0xFF5B8DFF),
+    navBg = Color(0xFFFFFFFF)
 )
 
-val LocalPalette = staticCompositionLocalOf { DarkPalette }
+/** The mockup's own colours, named once. */
+val MockBlue = Color(0xFF2F6BFF)
+val MockBlueLight = Color(0xFF5B8DFF)
+val MockViolet = Color(0xFF8E7BFF)
+val MockRed = Color(0xFFE23B3B)
+val MockGreen = Color(0xFF2FBF71)
+val MockInk = Color(0xFF16233F)
+val MockMuted = Color(0xFF6B7A99)
+
+val LocalPalette = staticCompositionLocalOf { LightPalette }
 
 @Composable
 fun Backdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
@@ -125,6 +144,28 @@ fun Backdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> 
                     CircleShape
                 )
         )
+        // The light wave at the bottom of his mockup.
+        Canvas(Modifier.fillMaxWidth().height(120.dp).align(Alignment.BottomCenter)) {
+            val path = androidx.compose.ui.graphics.Path()
+            path.moveTo(0f, size.height * 0.55f)
+            path.cubicTo(
+                size.width * 0.25f, size.height * 0.25f,
+                size.width * 0.6f, size.height * 0.9f,
+                size.width, size.height * 0.45f
+            )
+            path.lineTo(size.width, size.height)
+            path.lineTo(0f, size.height)
+            path.close()
+            drawPath(
+                path,
+                Brush.verticalGradient(
+                    listOf(
+                        p.accent.copy(alpha = 0.10f),
+                        p.accent2.copy(alpha = 0.18f)
+                    )
+                )
+            )
+        }
         content()
     }
 }
@@ -132,15 +173,54 @@ fun Backdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> 
 @Composable
 fun GlassCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val p = LocalPalette.current
+    val shape = RoundedCornerShape(24.dp)
     Column(
         modifier
-            .clip(RoundedCornerShape(24.dp))
+            .shadow(10.dp, shape, ambientColor = Color(0x222F6BFF), spotColor = Color(0x222F6BFF))
+            .clip(shape)
             .background(Brush.linearGradient(listOf(p.cardTop, p.card)))
-            // The cyan-to-green glowing edge from his design.
-            .border(1.5.dp, Brush.linearGradient(listOf(p.accent, p.accent2)), RoundedCornerShape(24.dp))
+            .border(1.dp, p.cardBorder, shape)
             .padding(16.dp),
         content = content
     )
+}
+
+/** The blue gradient button with the paper-plane, as in his mockup. */
+@Composable
+fun GradientButton(
+    text: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(26.dp)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .shadow(12.dp, shape, ambientColor = Color(0x552F6BFF), spotColor = Color(0x552F6BFF))
+            .clip(shape)
+            .background(
+                Brush.horizontalGradient(
+                    listOf(
+                        if (enabled) MockBlue else MockBlue.copy(alpha = 0.4f),
+                        if (enabled) MockBlueLight else MockBlueLight.copy(alpha = 0.4f)
+                    )
+                )
+            )
+            .clickable(enabled = enabled) { onClick() },
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_send_plane),
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(text, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+    }
 }
 
 @Composable

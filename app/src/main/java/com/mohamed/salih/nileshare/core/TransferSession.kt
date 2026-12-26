@@ -15,6 +15,12 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 
+/** One file's own progress, for the per-file rows on the transfer screen. */
+data class FileProgress(val name: String, val size: Long, val done: Long) {
+    val fraction: Float get() = if (size <= 0) 0f else (done.toFloat() / size).coerceIn(0f, 1f)
+    val complete: Boolean get() = size > 0 && done >= size
+}
+
 data class ChatMsg(val text: String, val mine: Boolean, val time: Long, val delivered: Boolean)
 
 /** Which radio carries the transfer: automatic peer-to-peer, or a portable hotspot. */
@@ -70,6 +76,10 @@ class TransferSession(private val ctx: Context) {
     var lastReceived by mutableStateOf<String?>(null)
         private set
     var paused by mutableStateOf(false)
+        private set
+
+    /** Real per-file progress, never a placeholder. */
+    var fileProgress by mutableStateOf<List<FileProgress>>(emptyList())
         private set
 
     // Transport + hotspot state, read by the nearby screen.
@@ -1160,9 +1170,16 @@ class TransferSession(private val ctx: Context) {
                 sendStage = "ببعت ${sendNames.size} ملف…"
                 lastTick = System.currentTimeMillis()
                 lastBytes = 0
-                l.sendFiles(ctx, sendUris, sendNames, sendSizes) { done ->
-                    updateProgress(done)
-                }
+                fileProgress = sendNames.zip(sendSizes) { n, sz -> FileProgress(n, sz, 0L) }
+                l.sendFiles(
+                    ctx, sendUris, sendNames, sendSizes,
+                    onProgress = { done -> updateProgress(done) },
+                    onFileProgress = { index, inFile ->
+                        fileProgress = fileProgress.toMutableList().also { list ->
+                            if (index in list.indices) list[index] = list[index].copy(done = inFile)
+                        }
+                    }
+                )
                 phase = "done"
                 sendStage = "اتبعت"
             } catch (e: Exception) {
@@ -1259,6 +1276,13 @@ class TransferSession(private val ctx: Context) {
                         bytesTotal = size
                         bytesDone = 0
                         phase = "receiving"
+                        fileProgress = fileProgress.filterNot { it.name == name } + FileProgress(name, size, 0L)
+                    },
+                    onFileProgress = { name, done ->
+                        fileProgress = fileProgress.toMutableList().also { list ->
+                            val i = list.indexOfFirst { it.name == name }
+                            if (i >= 0) list[i] = list[i].copy(done = done)
+                        }
                     },
                     onProgress = { done -> updateProgress(done) },
                     onChat = { text -> addIncoming(text) },
@@ -1426,6 +1450,7 @@ class TransferSession(private val ctx: Context) {
         phase = "idle"
         error = null
         offers = emptyList()
+        fileProgress = emptyList()
         bytesDone = 0
         bytesTotal = 0
         speedBps = 0

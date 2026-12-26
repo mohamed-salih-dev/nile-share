@@ -57,7 +57,9 @@ fun AppRoot(
     onClearFolderError: () -> Unit
 ) {
     val ctx = LocalContext.current
-    val palette = if (themeMode == 1) LightPalette else DarkPalette
+    // His new mockup is the light design, so that is the default now; the dark
+    // neon theme stays available from settings.
+    val palette = if (themeMode == 1) DarkPalette else LightPalette
     var welcome by remember { mutableStateOf(!prefs.welcomeDone) }
     var tab by remember { mutableIntStateOf(0) }
     var route by remember { mutableStateOf("") }

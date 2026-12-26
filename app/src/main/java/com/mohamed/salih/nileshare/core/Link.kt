@@ -171,12 +171,21 @@ class Link private constructor(
         output.flush()
     }
 
-    fun sendFiles(ctx: Context, uris: List<Uri>, names: List<String>, sizes: List<Long>, onProgress: (Long) -> Unit) {
+    fun sendFiles(
+        ctx: Context,
+        uris: List<Uri>,
+        names: List<String>,
+        sizes: List<Long>,
+        onProgress: (Long) -> Unit,
+        onFileProgress: (Int, Long) -> Unit = { _, _ -> }
+    ) {
         var sent = 0L
+        var inFile = 0L
         uris.forEachIndexed { index, uri ->
             output.writeUTF("FILE")
             output.writeUTF(names[index])
             output.writeLong(sizes[index])
+            inFile = 0L
             ctx.contentResolver.openInputStream(uri)?.use { raw ->
                 val buffer = ByteArray(32 * 1024)
                 while (true) {
@@ -186,7 +195,9 @@ class Link private constructor(
                     if (read <= 0) break
                     output.write(buffer, 0, read)
                     sent += read
+                    inFile += read
                     onProgress(sent)
+                    onFileProgress(index, inFile)
                 }
             }
             output.flush()
@@ -202,6 +213,7 @@ class Link private constructor(
         onDecision: (Boolean) -> Unit,
         onFileStart: (String, Long) -> Unit,
         onProgress: (Long) -> Unit,
+        onFileProgress: (String, Long) -> Unit = { _, _ -> },
         onChat: (String) -> Unit,
         onAck: () -> Unit
     ) {
@@ -232,6 +244,7 @@ class Link private constructor(
                             remaining -= read
                             total += read
                             onProgress(total)
+                            onFileProgress(target.name, size - remaining)
                         }
                     }
                 }
