@@ -403,24 +403,31 @@ private fun SendHero(onClick: () -> Unit) {
                 h * 0.032f
             )
 
-            // Glow rings, then the bright band.
-            listOf(1.34f to 0.06f, 1.24f to 0.10f, 1.16f to 0.16f).forEach { (k, a) ->
-                drawCircle(Color(0xFF3B82F6).copy(alpha = a), radius = r * k, center = c, style = Stroke(width = r * 0.14f))
-            }
-            drawCircle(Color(0x553B82F6), radius = r * 1.12f, center = c, style = Stroke(width = 16f))
-            drawCircle(Color(0xCC4FC3FF), radius = r * 1.05f, center = c, style = Stroke(width = 8f))
+            // A soft glow around the band, then the band itself.
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(Color.Transparent, Color(0x333B82F6), Color(0x663B82F6), Color(0x223B82F6), Color.Transparent),
+                    center = c,
+                    radius = r * 1.42f
+                ),
+                radius = r * 1.42f,
+                center = c
+            )
+            drawCircle(Color(0x334FC3FF), radius = r * 1.12f, center = c, style = Stroke(width = r * 0.10f))
+            drawCircle(Color(0xAA4FC3FF), radius = r * 1.06f, center = c, style = Stroke(width = 12f))
+            drawCircle(Color(0xFF9BDCFF), radius = r * 1.015f, center = c, style = Stroke(width = 5f))
 
             // The two smaller planes, tilted, either side of the circle.
             drawPaperPlane(
-                center = Offset(c.x - r * 1.16f, c.y - r * 0.62f),
-                size = r * 0.40f,
+                center = Offset(c.x - r * 1.02f, c.y - r * 0.66f),
+                size = r * 0.34f,
                 tilt = -18f,
                 body = Color(0xFF93C5FD),
                 fold = Color(0xFF3B82F6)
             )
             drawPaperPlane(
-                center = Offset(c.x + r * 1.18f, c.y - r * 0.48f),
-                size = r * 0.36f,
+                center = Offset(c.x + r * 1.04f, c.y - r * 0.50f),
+                size = r * 0.30f,
                 tilt = 16f,
                 body = Color(0xFF7DD3FC),
                 fold = Color(0xFF2563EB)
@@ -432,9 +439,9 @@ private fun SendHero(onClick: () -> Unit) {
                 .clip(CircleShape)
                 .background(
                     Brush.radialGradient(
-                        listOf(Color(0xFF2F6BEA), Color(0xFF12337F), Color(0xFF081C43)),
-                        center = Offset(220f, 120f),
-                        radius = 460f
+                        listOf(Color(0xFF4A86F7), Color(0xFF1F55C9), Color(0xFF0C2A66)),
+                        center = Offset(230f, 110f),
+                        radius = 470f
                     )
                 )
                 .border(3.dp, Color(0xCC7DD3FC), CircleShape)
@@ -446,13 +453,13 @@ private fun SendHero(onClick: () -> Unit) {
                     .padding(top = 30.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Canvas(Modifier.size(width = 132.dp, height = 96.dp)) {
+                Canvas(Modifier.size(width = 96.dp, height = 76.dp)) {
                     drawPaperPlane(
                         center = Offset(size.width / 2f, size.height / 2f),
-                        size = size.width * 0.80f,
-                        tilt = -6f,
+                        size = size.width * 0.74f,
+                        tilt = -8f,
                         body = Color.White,
-                        fold = Color(0xFFDBEAFE)
+                        fold = Color(0xFFE0ECFF)
                     )
                 }
                 Spacer(Modifier.height(4.dp))

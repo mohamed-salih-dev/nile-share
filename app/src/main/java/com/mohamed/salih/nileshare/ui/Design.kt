@@ -1,5 +1,7 @@
 package com.mohamed.salih.nileshare.ui
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Path
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -340,7 +342,7 @@ fun AppTabBar(selected: Int, onSelect: (Int) -> Unit, rewardsDot: Boolean = true
     ) {
         TabItem(0, "الرئيسية", Icons.Filled.Home, selected == 0, false) { onSelect(0) }
         TabItem(1, "المكافآت", Icons.Filled.Star, selected == 1, rewardsDot) { onSelect(1) }
-        TabItem(2, "بريميوم", Icons.Filled.Star, selected == 2, false) { onSelect(2) }
+        TabItem(2, "بريميوم", null, selected == 2, false) { onSelect(2) }
         TabItem(3, "الإعدادات", Icons.Filled.Settings, selected == 3, false) { onSelect(3) }
     }
 }
@@ -349,7 +351,7 @@ fun AppTabBar(selected: Int, onSelect: (Int) -> Unit, rewardsDot: Boolean = true
 private fun androidx.compose.foundation.layout.RowScope.TabItem(
     index: Int,
     label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: androidx.compose.ui.graphics.vector.ImageVector?,
     active: Boolean,
     dot: Boolean,
     onClick: () -> Unit
@@ -370,12 +372,34 @@ private fun androidx.compose.foundation.layout.RowScope.TabItem(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(contentAlignment = Alignment.TopEnd) {
-            Icon(
-                icon,
-                contentDescription = label,
-                tint = if (active) p.accent else p.textDim,
-                modifier = Modifier.size(22.dp)
-            )
+            if (icon == null) {
+                // A crown for بريميوم, drawn rather than borrowed from a set.
+                Canvas(Modifier.size(22.dp)) {
+                    val w = size.width
+                    val h = size.height
+                    val tint = if (active) p.accent else p.textDim
+                    drawPath(
+                        Path().apply {
+                            moveTo(w * 0.06f, h * 0.84f)
+                            lineTo(w * 0.12f, h * 0.24f)
+                            lineTo(w * 0.33f, h * 0.54f)
+                            lineTo(w * 0.50f, h * 0.14f)
+                            lineTo(w * 0.67f, h * 0.54f)
+                            lineTo(w * 0.88f, h * 0.24f)
+                            lineTo(w * 0.94f, h * 0.84f)
+                            close()
+                        },
+                        tint
+                    )
+                }
+            } else {
+                Icon(
+                    icon,
+                    contentDescription = label,
+                    tint = if (active) p.accent else p.textDim,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
             if (dot) {
                 Box(
                     Modifier
