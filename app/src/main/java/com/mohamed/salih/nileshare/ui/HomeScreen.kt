@@ -218,7 +218,7 @@ private fun BellGlyph() {
 
 @Composable
 private fun HomeHero() {
-    Canvas(Modifier.fillMaxWidth().height(236.dp)) {
+    Canvas(Modifier.fillMaxWidth().height(224.dp)) {
         val w = size.width
         val h = size.height
         val cx = w / 2f
@@ -464,7 +464,7 @@ private fun BigCard(
             .clip(shape)
             .background(Brush.verticalGradient(gradient))
             .clickable(onClick = onClick)
-            .padding(vertical = 12.dp, horizontal = 10.dp),
+            .padding(vertical = 10.dp, horizontal = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (drawer) DrawerIcon() else FolderIcon()
@@ -561,12 +561,12 @@ private fun FolderIcon() {
         // White papers in the folder.
         drawRoundRect(
             color = Color(0xFFF4F8FF),
-            topLeft = Offset(w * 0.28f, w * 0.36f), size = Size(w * 0.30f, w * 0.24f),
+            topLeft = Offset(w * 0.28f, w * 0.27f), size = Size(w * 0.30f, w * 0.26f),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.04f, w * 0.04f)
         )
         drawRoundRect(
             color = Color.White,
-            topLeft = Offset(w * 0.44f, w * 0.40f), size = Size(w * 0.30f, w * 0.22f),
+            topLeft = Offset(w * 0.44f, w * 0.31f), size = Size(w * 0.30f, w * 0.24f),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.04f, w * 0.04f)
         )
         // The folder back, then its lighter front flap.
@@ -577,7 +577,7 @@ private fun FolderIcon() {
         )
         drawRoundRect(
             brush = Brush.verticalGradient(listOf(Color(0xFF63B4FF), Color(0xFF1E6BE0))),
-            topLeft = Offset(w * 0.05f, w * 0.55f), size = Size(w * 0.90f, w * 0.35f),
+            topLeft = Offset(w * 0.05f, w * 0.58f), size = Size(w * 0.90f, w * 0.32f),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.10f, w * 0.10f)
         )
         drawRoundRect(
