@@ -267,12 +267,6 @@ private fun WelcomeCard(
                     listOf(Color(0xFF0B2A6B), Color(0xFF123C8F), Color(0xFF0B2A6B))
                 )
             )
-            .shadow(
-                elevation = 18.dp,
-                shape = RoundedCornerShape(26.dp),
-                ambientColor = Color(0x663B82F6),
-                spotColor = Color(0x884FC3FF)
-            )
             .border(2.dp, Color(0xCC4FC3FF), RoundedCornerShape(26.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 18.dp),
@@ -410,22 +404,20 @@ private fun SendHero(onClick: () -> Unit) {
                 h * 0.044f
             )
 
-            // A wide, soft halo bleeding into the background.
-            listOf(1.95f to 0.05f, 1.60f to 0.08f, 1.32f to 0.13f, 1.14f to 0.20f).forEach { (k, a) ->
-                drawCircle(
-                    color = Color(0xFF2FA8FF).copy(alpha = a),
-                    radius = r * k,
-                    center = c,
-                    style = Stroke(width = r * 0.30f)
-                )
-            }
+            // A wide, soft halo bleeding into the background, with no rings in it.
             drawCircle(
                 brush = Brush.radialGradient(
-                    listOf(Color(0x004FC3FF), Color(0x1F4FC3FF), Color(0x004FC3FF)),
+                    0f to Color.Transparent,
+                    0.44f to Color.Transparent,
+                    0.50f to Color(0x552FA8FF),
+                    0.56f to Color(0x662FA8FF),
+                    0.66f to Color(0x2E2FA8FF),
+                    0.82f to Color(0x142FA8FF),
+                    1f to Color.Transparent,
                     center = c,
-                    radius = r * 1.9f
+                    radius = r * 1.85f
                 ),
-                radius = r * 1.9f,
+                radius = r * 1.85f,
                 center = c
             )
             // The tube: a thin bright cyan band with a white-hot inner edge.
