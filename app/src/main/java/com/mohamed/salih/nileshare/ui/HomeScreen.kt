@@ -2,6 +2,7 @@ package com.mohamed.salih.nileshare.ui
 
 import android.text.format.DateUtils
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,6 +42,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import kotlin.math.sqrt
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
@@ -69,28 +72,23 @@ fun HomeScreen(
     onSettings: () -> Unit
 ) {
     val p = LocalPalette.current
-    val last = prefs.history().firstOrNull()
-
     Column(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
     ) {
-        // Header: menu, bell, and the app name.
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Header, as in his mockup: menu on the start edge, bell on the other.
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Box(
                 Modifier.size(44.dp).clip(CircleShape).background(Color.White)
                     .border(1.dp, p.cardBorder, CircleShape).clickable(onClick = onMenu),
                 contentAlignment = Alignment.Center
-            ) { Text("☰", color = p.text, fontSize = 18.sp) }
+            ) { Text("☰", color = MockInk, fontSize = 18.sp) }
             Spacer(Modifier.weight(1f))
-            Text(
-                "زهاري شير",
-                style = MaterialTheme.typography.titleMedium,
-                color = p.text,
-                fontWeight = FontWeight.Bold
-            )
+            Text("زهاري شير", style = MaterialTheme.typography.titleMedium, color = MockInk, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
             Box(
                 Modifier.size(44.dp).clip(CircleShape).background(Color.White)
@@ -99,44 +97,18 @@ fun HomeScreen(
             ) { Text("🔔", fontSize = 16.sp) }
         }
 
-        Spacer(Modifier.height(14.dp))
-        // The illustration and the two lines from his mockup.
-        Canvas(Modifier.fillMaxWidth().height(150.dp)) {
-            val w = size.width
-            val h = size.height
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(MockBlue.copy(alpha = 0.16f), Color.Transparent),
-                    center = Offset(w / 2f, h * 0.5f),
-                    radius = h * 0.9f
-                ),
-                radius = h * 0.9f,
-                center = Offset(w / 2f, h * 0.5f)
-            )
-            val plane = Path().apply {
-                moveTo(w * 0.38f, h * 0.44f)
-                lineTo(w * 0.66f, h * 0.26f)
-                lineTo(w * 0.56f, h * 0.56f)
-                close()
-            }
-            drawPath(plane, MockBlue)
-            drawRoundRect(
-                brush = Brush.verticalGradient(listOf(MockBlue, MockBlueLight)),
-                topLeft = Offset(w * 0.10f, h * 0.18f),
-                size = Size(w * 0.17f, h * 0.62f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(16f, 16f)
-            )
-            drawRoundRect(
-                brush = Brush.verticalGradient(listOf(MockBlueLight, MockBlue)),
-                topLeft = Offset(w * 0.73f, h * 0.18f),
-                size = Size(w * 0.17f, h * 0.62f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(16f, 16f)
-            )
-        }
+        // The hero artwork, straight from his mockup.
+        Image(
+            painter = painterResource(R.drawable.home_hero),
+            contentDescription = null,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            contentScale = ContentScale.FillWidth
+        )
+
         Text(
             "مشاركة ملفات",
             style = MaterialTheme.typography.headlineMedium,
-            color = p.text,
+            color = MockInk,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center
@@ -144,120 +116,54 @@ fun HomeScreen(
         Text(
             "شارك بسهولة.. بسرعة وأمان",
             style = MaterialTheme.typography.bodySmall,
-            color = p.textDim,
+            color = MockMuted,
             modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center
         )
 
-        Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BigCard(
-                title = "استلام",
-                subtitle = "استقبل الملفات من جهاز آخر",
-                tint = MockViolet,
-                icon = "⬇",
-                modifier = Modifier.weight(1f)
-            ) { onOpen("receive") }
-            BigCard(
-                title = "إرسال",
-                subtitle = "أرسل ملفاتك إلى جهاز آخر",
-                tint = MockBlue,
-                icon = "⬆",
-                modifier = Modifier.weight(1f)
-            ) { onOpen("send:image") }
-        }
-
         Spacer(Modifier.height(12.dp))
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color.White)
-                .border(1.dp, p.cardBorder, RoundedCornerShape(20.dp))
-                .clickable { onOpen("received") }
-                .padding(horizontal = 14.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFEAF1FF)),
-                contentAlignment = Alignment.Center
-            ) { Text("📁", fontSize = 16.sp) }
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text("ملفاتي المستلمة", style = MaterialTheme.typography.titleSmall, color = p.text)
-                Text("عرض الملفات المحفوظة", style = MaterialTheme.typography.labelSmall, color = p.textDim)
+        // The two cards exactly as drawn in his mockup, with two hit areas on
+        // top: the left card is «استلام», the right one is «إرسال».
+        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Image(
+                painter = painterResource(R.drawable.home_cards),
+                contentDescription = null,
+                modifier = Modifier.fillMaxWidth(),
+                contentScale = ContentScale.FillWidth
+            )
+            Row(Modifier.matchParentSize()) {
+                Box(Modifier.weight(1f).fillMaxHeight().clickable { onOpen("receive") })
+                Spacer(Modifier.width(10.dp))
+                Box(Modifier.weight(1f).fillMaxHeight().clickable { onOpen("send:image") })
             }
-            Text("‹", color = p.textDim, fontSize = 20.sp)
         }
 
         Spacer(Modifier.height(10.dp))
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                Modifier.size(30.dp).clip(CircleShape).background(Color(0xFFDFF7E8)),
-                contentAlignment = Alignment.Center
-            ) { Text("✓", color = MockGreen, fontSize = 14.sp) }
-            Spacer(Modifier.width(10.dp))
-            Column {
-                Text("آمن وسريع", style = MaterialTheme.typography.bodySmall, color = p.text, fontWeight = FontWeight.Bold)
-                Text("مشاركة مباشرة بدون إنترنت", style = MaterialTheme.typography.labelSmall, color = p.textDim)
-            }
-        }
-
-        if (last != null) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "آخر عملية: ${last.title}",
-                style = MaterialTheme.typography.labelSmall,
-                color = p.textDim,
+        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clickable { onOpen("received") }) {
+            Image(
+                painter = painterResource(R.drawable.home_received_row),
+                contentDescription = null,
                 modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center
+                contentScale = ContentScale.FillWidth
             )
         }
-        Spacer(Modifier.height(16.dp))
-    }
-}
 
-@Composable
-private fun BigCard(
-    title: String,
-    subtitle: String,
-    tint: Color,
-    icon: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    val shape = RoundedCornerShape(24.dp)
-    Column(
-        modifier
-            .clip(shape)
-            .background(Brush.verticalGradient(listOf(tint.copy(alpha = 0.16f), Color.White)))
-            .border(1.dp, tint.copy(alpha = 0.25f), shape)
-            .clickable(onClick = onClick)
-            .padding(14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(
-            Modifier.size(54.dp).clip(RoundedCornerShape(18.dp)).background(tint.copy(alpha = 0.18f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(icon, color = tint, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.height(10.dp))
-        Text(title, style = MaterialTheme.typography.titleMedium, color = MockInk, fontWeight = FontWeight.Bold)
-        Text(
-            subtitle,
-            style = MaterialTheme.typography.labelSmall,
-            color = MockMuted,
-            textAlign = TextAlign.Center
+        Spacer(Modifier.height(6.dp))
+        Image(
+            painter = painterResource(R.drawable.home_safe_row),
+            contentDescription = null,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            contentScale = ContentScale.FillWidth
         )
+
         Spacer(Modifier.height(8.dp))
-        Box(
-            Modifier.size(30.dp).clip(CircleShape).background(tint),
-            contentAlignment = Alignment.Center
-        ) { Text("›", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+        // The layered wave from his mockup sits behind the bottom bar area.
+        Image(
+            painter = painterResource(R.drawable.home_wave),
+            contentDescription = null,
+            modifier = Modifier.fillMaxWidth(),
+            contentScale = ContentScale.FillWidth
+        )
     }
 }
 

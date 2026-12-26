@@ -93,27 +93,31 @@ val DesignTeal = Color(0xFF00C2A8)
  * shadows and a blue gradient primary button.
  */
 val LightPalette = AppPalette(
-    bgTop = Color(0xFFEDF3FF),
-    bgMid = Color(0xFFE4EDFF),
-    bgBottom = Color(0xFFF8FBFF),
+    // Measured from his mockup: a very light periwinkle, not white-blue.
+    bgTop = Color(0xFFF4F5FF),
+    bgMid = Color(0xFFEDEFFC),
+    bgBottom = Color(0xFFE9EDFB),
     card = Color(0xFFFFFFFF),
     cardTop = Color(0xFFFFFFFF),
-    cardBorder = Color(0xFFE6ECF8),
-    text = Color(0xFF16233F),
-    textDim = Color(0xFF6B7A99),
-    accent = Color(0xFF2F6BFF),
+    cardBorder = Color(0xFFE9EBF8),
+    text = Color(0xFF1B2340),
+    textDim = Color(0xFF7C86A6),
+    accent = Color(0xFF3A75F3),
     accent2 = Color(0xFF5B8DFF),
     navBg = Color(0xFFFFFFFF)
 )
 
 /** The mockup's own colours, named once. */
-val MockBlue = Color(0xFF2F6BFF)
+val MockBlue = Color(0xFF3A75F3)
 val MockBlueLight = Color(0xFF5B8DFF)
-val MockViolet = Color(0xFF8E7BFF)
+val MockViolet = Color(0xFF7B6CF3)
 val MockRed = Color(0xFFE23B3B)
 val MockGreen = Color(0xFF2FBF71)
-val MockInk = Color(0xFF16233F)
-val MockMuted = Color(0xFF6B7A99)
+val MockTeal = Color(0xFF2FC7A8)
+val MockInk = Color(0xFF1B2340)
+val MockMuted = Color(0xFF7C86A6)
+/** The blue wave at the bottom of every panel of his mockup. */
+val MockWave = Color(0xFF5B88EF)
 
 val LocalPalette = staticCompositionLocalOf { LightPalette }
 
@@ -160,8 +164,8 @@ fun Backdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> 
                 path,
                 Brush.verticalGradient(
                     listOf(
-                        p.accent.copy(alpha = 0.10f),
-                        p.accent2.copy(alpha = 0.18f)
+                        MockWave.copy(alpha = 0.35f),
+                        MockWave.copy(alpha = 0.75f)
                     )
                 )
             )
@@ -176,7 +180,13 @@ fun GlassCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
     val shape = RoundedCornerShape(24.dp)
     Column(
         modifier
-            .shadow(10.dp, shape, ambientColor = Color(0x222F6BFF), spotColor = Color(0x222F6BFF))
+            .shadow(
+                elevation = 14.dp,
+                shape = shape,
+                clip = false,
+                ambientColor = Color(0x1F3A75F3),
+                spotColor = Color(0x243A75F3)
+            )
             .clip(shape)
             .background(Brush.linearGradient(listOf(p.cardTop, p.card)))
             .border(1.dp, p.cardBorder, shape)
