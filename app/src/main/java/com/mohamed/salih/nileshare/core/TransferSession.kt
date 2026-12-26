@@ -21,6 +21,13 @@ data class FileProgress(val name: String, val size: Long, val done: Long) {
     val complete: Boolean get() = size > 0 && done >= size
 }
 
+/**
+ * A transfer that stops moving must end in a plain sentence instead of a frozen
+ * bar. Paused is not stalled, and offering waits for a human to tap accept.
+ */
+fun transferStalled(phase: String, paused: Boolean, since: Long, now: Long, limitMs: Long): Boolean =
+    !paused && (phase == "sending" || phase == "receiving") && now - since > limitMs
+
 data class ChatMsg(val text: String, val mine: Boolean, val time: Long, val delivered: Boolean)
 
 /** Which radio carries the transfer: automatic peer-to-peer, or a portable hotspot. */
@@ -138,6 +145,9 @@ class TransferSession(private val ctx: Context) {
 
     /** How long the sending phone waits for the other one to tap accept. */
     private val OFFER_WAIT_MS = 10 * 60 * 1000L
+
+    /** No bytes for this long, and not paused, means the transfer is dead. */
+    private val STALL_MS = 45_000L
 
     /** True when this phone's ROM refused to open a hotspot at all. */
     var hotspotFailed by mutableStateOf(false)
@@ -1168,6 +1178,7 @@ class TransferSession(private val ctx: Context) {
             try {
                 phase = "sending"
                 sendStage = "ببعت ${sendNames.size} ملف…"
+                keepAlive("بيبعت ${sendNames.size} ملف…")
                 lastTick = System.currentTimeMillis()
                 lastBytes = 0
                 fileProgress = sendNames.zip(sendSizes) { n, sz -> FileProgress(n, sz, 0L) }
@@ -1182,6 +1193,7 @@ class TransferSession(private val ctx: Context) {
                     },
                     onFileSkipped = { name -> skipped += name }
                 )
+                stopKeepAlive()
                 if (skipped.isEmpty()) {
                     phase = "done"
                     sendStage = "اتبعت"
@@ -1191,6 +1203,7 @@ class TransferSession(private val ctx: Context) {
                     error = "اتبعت الباقي، بس مش قادر أقرا: ${skipped.joinToString("، ")} — اختارهم تاني وجرب"
                 }
             } catch (e: ShortFileException) {
+                stopKeepAlive()
                 if (link === l) link = null
                 sendStage = "الارسال وقف"
                 if (phase != "cancelled") {
@@ -1198,6 +1211,7 @@ class TransferSession(private val ctx: Context) {
                     phase = "error"
                 }
             } catch (e: Exception) {
+                stopKeepAlive()
                 if (link === l) link = null
                 sendStage = "الارسال وقف"
                 if (phase != "cancelled") {
@@ -1271,6 +1285,7 @@ class TransferSession(private val ctx: Context) {
     }
 
     private fun startReadingOn(l: Link) {
+        keepAlive("بيستقبل ملفات…")
         Thread {
             try {
                 l.receiveLoop(
@@ -1308,11 +1323,13 @@ class TransferSession(private val ctx: Context) {
                     onChat = { text -> addIncoming(text) },
                     onAck = { }
                 )
+                stopKeepAlive()
                 if (link === l && (phase == "receiving" || phase == "pulling")) {
                     phase = "done"
                     lastReceived = "اتسلمت"
                 }
             } catch (e: Exception) {
+                stopKeepAlive()
                 // A connection replaced by a dial-back must not clobber the new one.
                 if (link === l) {
                     link = null
@@ -1440,6 +1457,7 @@ class TransferSession(private val ctx: Context) {
     fun cancel() {
         link?.cancelled = true
         phase = "cancelled"
+        stopKeepAlive()
         close()
     }
 
@@ -1480,6 +1498,7 @@ class TransferSession(private val ctx: Context) {
     }
 
     fun close() {
+        stopKeepAlive()
         link?.sendBye()
         link?.close()
         link = null
@@ -1495,7 +1514,53 @@ class TransferSession(private val ctx: Context) {
         wifi.stop()
     }
 
+    @Volatile private var lastProgressAt = 0L
+    private var watchdog: Thread? = null
+
+    /** Keeps the process alive and watches for a transfer that stopped moving. */
+    private fun keepAlive(text: String) {
+        TransferService.start(ctx, text)
+        lastProgressAt = System.currentTimeMillis()
+        if (watchdog?.isAlive == true) return
+        watchdog = Thread {
+            while (true) {
+                try {
+                    Thread.sleep(2000)
+                } catch (e: InterruptedException) {
+                    return@Thread
+                }
+                val ph = phase
+                if (ph != "sending" && ph != "receiving") return@Thread
+                if (paused) {
+                    lastProgressAt = System.currentTimeMillis()
+                    continue
+                }
+                if (transferStalled(ph, paused, lastProgressAt, System.currentTimeMillis(), STALL_MS)) {
+                    error = "النقل وقف من غير ما يخلص — خلّي الشاشتين مفتوحين وجرّب تاني"
+                    phase = "error"
+                    try {
+                        link?.close()
+                    } catch (e: Exception) {
+                        // ignore
+                    }
+                    link = null
+                    TransferService.stop(ctx)
+                    return@Thread
+                }
+            }
+        }.also {
+            it.isDaemon = true
+            it.start()
+        }
+    }
+
+    private fun stopKeepAlive() {
+        watchdog = null
+        TransferService.stop(ctx)
+    }
+
     private fun updateProgress(done: Long) {
+        lastProgressAt = System.currentTimeMillis()
         bytesDone = done
         val now = System.currentTimeMillis()
         val dt = now - lastTick
