@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.mohamed.salih.nileshare.core.Prefs
 import com.mohamed.salih.nileshare.R
 
 @Composable
@@ -70,6 +71,48 @@ fun NotificationsScreen() {
             HorizontalDivider(color = p.cardBorder)
             Spacer(Modifier.height(12.dp))
             Text(stringResource(R.string.notif_enc), style = MaterialTheme.typography.bodySmall, color = p.textDim)
+        }
+    }
+}
+
+
+/**
+ * «المكافآت». Nothing awards points yet, so this says exactly that instead of
+ * showing a balance that means nothing.
+ */
+@Composable
+fun RewardsScreen(prefs: Prefs) {
+    val p = LocalPalette.current
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        Spacer(Modifier.height(8.dp))
+        GlassCard(Modifier.fillMaxWidth()) {
+            Text("المكافآت", style = MaterialTheme.typography.titleMedium, color = p.text)
+            Spacer(Modifier.height(10.dp))
+            Text("رصيدك: ${prefs.points} نقطة", style = MaterialTheme.typography.headlineSmall, color = p.accent)
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "لسه مفيش نظام نقاط شغال. أول ما يبقى فيه مكافآت على المشاركة، الرصيد هنا هيتحرك لوحده.",
+                style = MaterialTheme.typography.bodySmall,
+                color = p.textDim
+            )
+        }
+    }
+}
+
+/** «بريميوم». There is no subscription, so the screen says so. */
+@Composable
+fun PremiumScreen() {
+    val p = LocalPalette.current
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        Spacer(Modifier.height(8.dp))
+        GlassCard(Modifier.fillMaxWidth()) {
+            Text("بريميوم", style = MaterialTheme.typography.titleMedium, color = p.text)
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "مفيش اشتراك متاح دلوقتي. التطبيق مجاني بالكامل، ولو بقى فيه نسخة مدفوعة هتلاقيها هنا.",
+                style = MaterialTheme.typography.bodySmall,
+                color = p.textDim
+            )
         }
     }
 }

@@ -3,6 +3,7 @@ package com.mohamed.salih.nileshare.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -22,7 +23,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -314,6 +318,79 @@ fun CircleCategory(
             maxLines = 2,
             lineHeight = 13.sp,
             modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+
+/**
+ * His four-tab bar: الرئيسية، المكافآت، بريميوم، الإعدادات, with the active tab in
+ * a raised pill and a dot on المكافآت.
+ */
+@Composable
+fun AppTabBar(selected: Int, onSelect: (Int) -> Unit, rewardsDot: Boolean = true) {
+    val p = LocalPalette.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF061733))
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TabItem(0, "الرئيسية", Icons.Filled.Home, selected == 0, false) { onSelect(0) }
+        TabItem(1, "المكافآت", Icons.Filled.Star, selected == 1, rewardsDot) { onSelect(1) }
+        TabItem(2, "بريميوم", Icons.Filled.Star, selected == 2, false) { onSelect(2) }
+        TabItem(3, "الإعدادات", Icons.Filled.Settings, selected == 3, false) { onSelect(3) }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.TabItem(
+    index: Int,
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    active: Boolean,
+    dot: Boolean,
+    onClick: () -> Unit
+) {
+    val p = LocalPalette.current
+    Column(
+        Modifier
+            .weight(1f)
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (active) p.accent.copy(alpha = 0.20f) else Color.Transparent)
+            .border(
+                if (active) 1.dp else 0.dp,
+                if (active) p.accent.copy(alpha = 0.55f) else Color.Transparent,
+                RoundedCornerShape(18.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(contentAlignment = Alignment.TopEnd) {
+            Icon(
+                icon,
+                contentDescription = label,
+                tint = if (active) p.accent else p.textDim,
+                modifier = Modifier.size(22.dp)
+            )
+            if (dot) {
+                Box(
+                    Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFF43F5E))
+                )
+            }
+        }
+        Spacer(Modifier.height(3.dp))
+        Text(
+            label,
+            color = if (active) p.accent else p.textDim,
+            fontSize = 11.sp,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
         )
     }
 }

@@ -71,6 +71,23 @@ fun AppRoot(
         about = AboutConfig.cached(ctx)
     }
 
+    val settingsContent: @Composable () -> Unit = {
+        SettingsScreen(
+            prefs = prefs,
+            themeMode = themeMode,
+            onThemeChange = onThemeChange,
+            showBanner = showBanner,
+            onBannerChange = {
+                showBanner = it
+                prefs.showBanner = it
+            },
+            onOpen = { target -> route = target },
+            onPickFolder = onPickFolder,
+            folderError = folderError,
+            onClearFolderError = onClearFolderError
+        )
+    }
+
     val title = when (route) {
         "send" -> stringResource(R.string.send_title)
         "send-connect" -> stringResource(R.string.send_title)
@@ -124,22 +141,16 @@ fun AppRoot(
                         if (route.isEmpty()) {
                             Column {
                                 if (showBanner) AdBanner()
-                                NavigationBar(containerColor = palette.navBg) {
-                                    NavigationBarItem(
-                                        selected = tab == 0,
-                                        onClick = { tab = 0 },
-                                        icon = { Icon(Icons.Filled.Home, contentDescription = null) },
-                                        label = { Text(stringResource(R.string.nav_home)) },
-                                        colors = navColors(palette)
-                                    )
-                                    NavigationBarItem(
-                                        selected = tab == 1,
-                                        onClick = { tab = 1 },
-                                        icon = { Icon(painterResource(R.drawable.ic_folder), contentDescription = null) },
-                                        label = { Text(stringResource(R.string.nav_files)) },
-                                        colors = navColors(palette)
-                                    )
-                                }
+                                AppTabBar(
+                                    selected = when {
+                                        route == "settings" -> 3
+                                        else -> tab
+                                    },
+                                    onSelect = { index ->
+                                        tab = index
+                                        route = ""
+                                    }
+                                )
                             }
                         }
                     }
@@ -180,34 +191,26 @@ fun AppRoot(
                             }
                             route == "decrypt" -> DecryptScreen(prefs) { route = "" }
                             route == "about" -> AboutScreen(ctx, about)
-                            route == "settings" -> SettingsScreen(
-                                prefs = prefs,
-                                themeMode = themeMode,
-                                onThemeChange = onThemeChange,
-                                showBanner = showBanner,
-                                onBannerChange = {
-                                    showBanner = it
-                                    prefs.showBanner = it
-                                },
-                                onOpen = { target -> route = target },
-                                onPickFolder = onPickFolder,
-                                folderError = folderError,
-                                onClearFolderError = onClearFolderError
-                            )
+                            route == "settings" -> settingsContent()
+                            route == "myfiles" -> MyFilesScreen(prefs) { uris ->
+                                session.offerFiles(uris)
+                                route = "nearby"
+                            }
+                            route == "rewards" -> RewardsScreen(prefs)
+                            route == "premium" -> PremiumScreen()
                             route == "menu" -> MenuScreen { target ->
                                 if (target == "nearby") session.reset()
                                 route = target
                             }
-                            tab == 1 -> MyFilesScreen(prefs) { uris ->
-                                session.offerFiles(uris)
-                                route = "nearby"
-                            }
+                            tab == 1 -> RewardsScreen(prefs)
+                            tab == 2 -> PremiumScreen()
+                            tab == 3 -> settingsContent()
                             tab == 0 -> HomeScreen(
                                 prefs = prefs,
                                 device = device,
                                 onOpen = { target ->
                                     when {
-                                        target == "myfiles" -> tab = 1
+                                        target == "myfiles" -> route = "myfiles"
                                         target.startsWith("send:") -> {
                                             sendCat = target.removePrefix("send:")
                                             route = "send"
@@ -224,7 +227,7 @@ fun AppRoot(
                                 device = device,
                                 onOpen = { target ->
                                     when {
-                                        target == "myfiles" -> tab = 1
+                                        target == "myfiles" -> route = "myfiles"
                                         target.startsWith("send:") -> {
                                             sendCat = target.removePrefix("send:")
                                             route = "send"

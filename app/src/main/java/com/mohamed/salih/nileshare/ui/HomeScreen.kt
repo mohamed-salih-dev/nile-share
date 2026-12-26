@@ -1,6 +1,5 @@
 package com.mohamed.salih.nileshare.ui
 
-import android.text.format.DateUtils
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -8,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,15 +15,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,28 +30,27 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import kotlin.math.sqrt
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mohamed.salih.nileshare.R
 import com.mohamed.salih.nileshare.core.DeviceInfo
-import com.mohamed.salih.nileshare.core.HistoryEntry
 import com.mohamed.salih.nileshare.core.Prefs
-
-private val purple = Color(0xFF7C3AED)
-private val green = Color(0xFF22C55E)
-private val orange = Color(0xFFF97316)
-private val blue = Color(0xFF2563EB)
-private val teal = Color(0xFF14B8A6)
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 fun HomeScreen(
@@ -66,7 +61,15 @@ fun HomeScreen(
     onBell: () -> Unit,
     onSettings: () -> Unit
 ) {
-    HomeBody(device, prefs.history().firstOrNull(), onOpen, onMenu, onBell, onSettings)
+    HomeBody(
+        device = device,
+        name = prefs.userName,
+        points = prefs.points,
+        onOpen = onOpen,
+        onMenu = onMenu,
+        onBell = onBell,
+        onSettings = onSettings
+    )
 }
 
 /**
@@ -75,13 +78,23 @@ fun HomeScreen(
  */
 @Composable
 fun HomePreview(
-    device: DeviceInfo = DeviceInfo("Pixel 5", "Android 14", "Orange", 82, "Wi-Fi"),
-    last: HistoryEntry? = null
+    device: DeviceInfo = DeviceInfo("Pixel 5", "Android 14", "Orange", 82, "wifi"),
+    name: String = "Mohamed",
+    points: Int = 0
 ) {
     CompositionLocalProvider(LocalPalette provides DarkPalette) {
         NileShareTheme(themeMode = 2) {
             Backdrop {
-                HomeBody(device, last, {}, {}, {}, {})
+                HomeBody(
+                    device = device,
+                    name = name,
+                    points = points,
+                    onOpen = {},
+                    onMenu = {},
+                    onBell = {},
+                    onSettings = {},
+                    showAd = false
+                )
             }
         }
     }
@@ -90,118 +103,52 @@ fun HomePreview(
 @Composable
 private fun HomeBody(
     device: DeviceInfo,
-    last: HistoryEntry?,
+    name: String,
+    points: Int,
     onOpen: (String) -> Unit,
     onMenu: () -> Unit,
     onBell: () -> Unit,
-    onSettings: () -> Unit
+    onSettings: () -> Unit,
+    showAd: Boolean = true
 ) {
-    val p = LocalPalette.current
-
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+    val connected = device.netKind in setOf("wifi", "data", "online")
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 14.dp)
     ) {
-        item { Header(onMenu, onBell, onSettings) }
-        item { DeviceCard(device) }
-        item { SendHero(onOpen) }
-        item {
-            Row(
+        Header(onMenu, onBell)
+        Spacer(Modifier.height(10.dp))
+        WelcomeCard(
+            name = name.ifBlank { "مستخدم" },
+            connected = connected,
+            points = points
+        ) { onOpen("menu") }
+        Spacer(Modifier.height(4.dp))
+        SendHero { onOpen("send") }
+        CategoryTiles(onOpen)
+        Spacer(Modifier.height(12.dp))
+        PromoStrip { onOpen("send") }
+        Spacer(Modifier.height(10.dp))
+        if (showAd) {
+            AdBanner()
+        } else {
+            // The renderer has no ad view; keep its space so the layout is real.
+            Box(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(p.card)
-                    .border(1.dp, p.cardBorder, RoundedCornerShape(20.dp))
-                    .clickable { onOpen("myfiles") }
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Brush.linearGradient(listOf(p.accent, p.accent2))),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(painterResource(R.drawable.ic_folder), contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                }
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    stringResource(R.string.myfiles_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = p.text,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+                    .height(56.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0x14FFFFFF))
+            )
         }
-        item { CategoryTiles(onOpen) }
-        item { LastOp(last) }
-        item { Spacer(Modifier.height(8.dp)) }
-    }
-}
-
-private data class TileSpec(
-    val label: String,
-    val target: String,
-    val color: Color,
-    val icon: Int
-)
-
-private val tiles = listOf(
-    TileSpec("إرسال الصور", "send:image", Color(0xFF8B2FE0), R.drawable.ic_photo),
-    TileSpec("إرسال الفيديوهات", "send:video", Color(0xFF00C853), R.drawable.ic_video),
-    TileSpec("إرسال التطبيقات APK", "send:apk", Color(0xFFFF8A00), R.drawable.ic_apps),
-    TileSpec("إرسال المستندات", "send:docs", Color(0xFF0A3DFF), R.drawable.ic_text),
-    TileSpec("الملفات الصوتية", "send:audio", Color(0xFF00C2A8), R.drawable.ic_audio),
-    TileSpec("استقبال الملفات", "receive", Color(0xFFD81B9A), R.drawable.ic_folder),
-    TileSpec("مشاركة الروابط", "send:docs", Color(0xFF1565FF), R.drawable.ic_link),
-    TileSpec("مع الأصدقاء", "menu", Color(0xFF16A34A), R.drawable.ic_friends)
-)
-
-@Composable
-private fun CategoryTiles(onOpen: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        tiles.chunked(4).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { tile ->
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(tile.color, tile.color.copy(alpha = 0.55f))
-                                )
-                            )
-                            .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(22.dp))
-                            .clickable { onOpen(tile.target) }
-                            .padding(vertical = 14.dp, horizontal = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(
-                            painterResource(tile.icon),
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(26.dp)
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            tile.label,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color.White,
-                            textAlign = TextAlign.Center,
-                            lineHeight = 14.sp
-                        )
-                    }
-                }
-            }
-        }
+        Spacer(Modifier.height(10.dp))
     }
 }
 
 @Composable
-private fun Header(onMenu: () -> Unit, onBell: () -> Unit, onSettings: () -> Unit) {
+private fun Header(onMenu: () -> Unit, onBell: () -> Unit) {
     val p = LocalPalette.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(
@@ -215,29 +162,66 @@ private fun Header(onMenu: () -> Unit, onBell: () -> Unit, onSettings: () -> Uni
         ) {
             Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.menu_title), tint = p.text)
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
+            // The wordmark is one string so a rename is one line.
             Text(
                 stringResource(R.string.app_name),
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.ExtraBold,
-                color = p.text
+                fontWeight = FontWeight.Black,
+                color = p.text,
+                maxLines = 1
             )
-            Text(stringResource(R.string.tagline), style = MaterialTheme.typography.bodySmall, color = p.textDim)
+            Text(
+                stringResource(R.string.tagline),
+                style = MaterialTheme.typography.labelSmall,
+                color = p.textDim,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
-        Spacer(Modifier.width(8.dp))
-        Box(
-            Modifier
-                .size(42.dp)
-                .clip(CircleShape)
-                .background(p.card)
-                .border(1.dp, p.cardBorder, CircleShape)
-                .clickable(onClick = onSettings),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.tab_settings), tint = p.accent)
+        CrownGlyph()
+        Spacer(Modifier.width(10.dp))
+        BellButton(onBell)
+    }
+}
+
+/** The gold VIP crown, decoration for now. */
+@Composable
+private fun CrownGlyph() {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Canvas(Modifier.size(width = 26.dp, height = 20.dp)) {
+            val w = size.width
+            val h = size.height
+            val crown = Path().apply {
+                moveTo(w * 0.04f, h * 0.86f)
+                lineTo(w * 0.10f, h * 0.20f)
+                lineTo(w * 0.32f, h * 0.52f)
+                lineTo(w * 0.50f, h * 0.10f)
+                lineTo(w * 0.68f, h * 0.52f)
+                lineTo(w * 0.90f, h * 0.20f)
+                lineTo(w * 0.96f, h * 0.86f)
+                close()
+            }
+            drawPath(
+                crown,
+                Brush.verticalGradient(listOf(Color(0xFFFFE27A), Color(0xFFE8A317)))
+            )
+            drawRoundRect(
+                color = Color(0xFFFFD34D),
+                topLeft = Offset(w * 0.04f, h * 0.86f),
+                size = Size(w * 0.92f, h * 0.14f),
+                cornerRadius = CornerRadius(2f, 2f)
+            )
         }
-        Spacer(Modifier.width(8.dp))
+        Text("VIP", color = Color(0xFFFFD34D), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun BellButton(onBell: () -> Unit) {
+    val p = LocalPalette.current
+    Box(contentAlignment = Alignment.TopEnd) {
         Box(
             Modifier
                 .size(42.dp)
@@ -247,148 +231,103 @@ private fun Header(onMenu: () -> Unit, onBell: () -> Unit, onSettings: () -> Uni
                 .clickable(onClick = onBell),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Filled.Notifications, contentDescription = stringResource(R.string.notif_title), tint = p.accent)
+            Icon(Icons.Filled.Notifications, contentDescription = stringResource(R.string.notif_title), tint = p.text)
         }
+        // Decoration until notifications carry a real unread count.
+        Box(
+            Modifier
+                .size(9.dp)
+                .clip(CircleShape)
+                .background(Color(0xFFF43F5E))
+        )
     }
 }
 
 @Composable
-private fun DeviceCard(device: DeviceInfo) {
+private fun WelcomeCard(
+    name: String,
+    connected: Boolean,
+    points: Int,
+    onClick: () -> Unit
+) {
     val p = LocalPalette.current
-    GlassCard(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(device.model, style = MaterialTheme.typography.titleMedium, color = p.text, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(painterResource(R.drawable.ic_apps), null, tint = p.accent, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(device.android, style = MaterialTheme.typography.bodySmall, color = p.textDim)
-                }
-                Spacer(Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(painterResource(R.drawable.ic_wifi), null, tint = p.accent, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        device.carrier ?: stringResource(R.string.no_sim),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = p.textDim
-                    )
-                }
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(painterResource(R.drawable.ic_battery), null, tint = p.accent2, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        device.battery?.let { "$it%" } ?: "—",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = p.text
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                val label = when (device.netKind) {
-                    "wifi" -> stringResource(R.string.net_wifi)
-                    "data" -> stringResource(R.string.net_data)
-                    "online" -> stringResource(R.string.net_online)
-                    else -> stringResource(R.string.net_offline)
-                }
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(p.accent2.copy(alpha = 0.16f))
-                        .border(1.dp, p.accent2.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Text(label, style = MaterialTheme.typography.labelSmall, color = p.accent2)
-                }
-            }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(
+                Brush.horizontalGradient(
+                    listOf(Color(0xFF0B2A6B), Color(0xFF123C8F), Color(0xFF0B2A6B))
+                )
+            )
+            .border(1.5.dp, p.accent.copy(alpha = 0.75f), RoundedCornerShape(24.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Avatar()
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                "مرحبًا بك مجددًا 👋",
+                style = MaterialTheme.typography.titleSmall,
+                color = p.text,
+                fontWeight = FontWeight.Bold
+            )
+            Text(name, style = MaterialTheme.typography.titleMedium, color = p.text, fontWeight = FontWeight.Black)
+            Text(
+                if (connected) "متصل" else "غير متصل",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (connected) Color(0xFF4ADE80) else p.textDim
+            )
+            Spacer(Modifier.height(4.dp))
+            PointsChip(points)
         }
+        Text("‹", color = p.textDim, fontSize = 22.sp)
     }
 }
 
 @Composable
-private fun SendHero(onOpen: (String) -> Unit) {
-    val p = LocalPalette.current
-    Box(Modifier.fillMaxWidth().height(230.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val c = Offset(size.width / 2f, size.height / 2f)
-            val r = size.minDimension * 0.30f
-            val globe = r * 2.05f
-
-            // Glowing wireframe globe: the reference's artwork, drawn as vectors.
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(p.accent.copy(alpha = 0.22f), Color.Transparent),
-                    center = c,
-                    radius = globe * 1.25f
-                ),
-                radius = globe * 1.25f,
-                center = c
+private fun Avatar() {
+    Box(Modifier.size(58.dp), contentAlignment = Alignment.BottomEnd) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+                .background(Brush.linearGradient(listOf(Color(0xFF3B82F6), Color(0xFF1D4ED8))))
+                .border(1.5.dp, Color(0x66FFFFFF), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_person),
+                contentDescription = null,
+                tint = Color(0xFF0B2A6B),
+                modifier = Modifier.size(34.dp)
             )
-            drawCircle(
-                color = p.accent.copy(alpha = 0.55f),
-                radius = globe,
-                center = c,
-                style = Stroke(width = 2f)
-            )
-            drawCircle(
-                color = p.accent2.copy(alpha = 0.30f),
-                radius = globe * 1.02f,
-                center = c,
-                style = Stroke(width = 1f)
-            )
-            listOf(-0.72f, -0.45f, -0.18f, 0.18f, 0.45f, 0.72f).forEach { k ->
-                val y = globe * k
-                val half = sqrt((globe * globe - y * y).coerceAtLeast(0f))
-                drawOval(
-                    color = p.accent.copy(alpha = 0.22f),
-                    topLeft = Offset(c.x - half, c.y + y - 1.5f),
-                    size = Size(half * 2f, 3f),
-                    style = Stroke(width = 1.2f)
-                )
-            }
-            listOf(0.22f, 0.48f, 0.74f, 1f).forEach { w ->
-                drawOval(
-                    color = p.accent.copy(alpha = 0.20f),
-                    topLeft = Offset(c.x - globe * w, c.y - globe),
-                    size = Size(globe * 2f * w, globe * 2f),
-                    style = Stroke(width = 1.2f)
-                )
-            }
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(p.accent.copy(alpha = 0.30f), Color.Transparent),
-                    center = c,
-                    radius = r * 2.4f
-                ),
-                radius = r * 2.4f,
-                center = c
-            )
-            drawCircle(p.accent.copy(alpha = 0.35f), radius = r * 1.45f, center = c, style = Stroke(width = 2f))
-            drawCircle(p.accent2.copy(alpha = 0.22f), radius = r * 1.75f, center = c, style = Stroke(width = 1.2f))
-            drawCircle(p.accent.copy(alpha = 0.18f), radius = r * 2.0f, center = c, style = Stroke(width = 1f))
         }
         Box(
             Modifier
-                .size(160.dp)
+                .size(20.dp)
                 .clip(CircleShape)
-                .background(
-                    Brush.linearGradient(listOf(p.accent.copy(alpha = 0.95f), blue, p.accent2.copy(alpha = 0.85f)))
-                )
-                .border(2.dp, Color.White.copy(alpha = 0.35f), CircleShape)
-                .clickable { onOpen("send") },
+                .background(Color(0xFF16A34A))
+                .border(1.5.dp, Color(0xFF0B2A6B), CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Filled.Send, contentDescription = null, tint = Color.White, modifier = Modifier.size(38.dp))
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    stringResource(R.string.send_files),
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center,
-                    lineHeight = 20.sp
+            Canvas(Modifier.size(11.dp)) {
+                val w = size.width
+                val h = size.height
+                drawPath(
+                    Path().apply {
+                        moveTo(w * 0.08f, h * 0.85f)
+                        lineTo(w * 0.14f, h * 0.25f)
+                        lineTo(w * 0.34f, h * 0.55f)
+                        lineTo(w * 0.50f, h * 0.15f)
+                        lineTo(w * 0.66f, h * 0.55f)
+                        lineTo(w * 0.86f, h * 0.25f)
+                        lineTo(w * 0.92f, h * 0.85f)
+                        close()
+                    },
+                    Color(0xFFFFE27A)
                 )
             }
         }
@@ -396,34 +335,304 @@ private fun SendHero(onOpen: (String) -> Unit) {
 }
 
 @Composable
-private fun LastOp(last: HistoryEntry?) {
-    val p = LocalPalette.current
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.last_ops), style = MaterialTheme.typography.titleSmall, color = p.text, modifier = Modifier.weight(1f))
+private fun PointsChip(points: Int) {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color(0x332563EB))
+            .border(1.dp, Color(0x553B82F6), RoundedCornerShape(20.dp))
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("⭐", fontSize = 10.sp)
+        Spacer(Modifier.width(4.dp))
+        Text(
+            "$points نقطة",
+            style = MaterialTheme.typography.labelSmall,
+            color = Color(0xFFBFDBFE),
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+/** The big circular send button with its ring, glow, side planes and streaks. */
+@Composable
+private fun SendHero(onClick: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(292.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val c = Offset(w / 2f, h * 0.52f)
+            val r = minOf(w * 0.30f, h * 0.42f)
+
+            // The green and purple light streaks crossing behind the circle.
+            val green = Path().apply {
+                moveTo(-w * 0.1f, h * 0.86f)
+                cubicTo(w * 0.25f, h * 0.62f, w * 0.55f, h * 0.96f, w * 1.1f, h * 0.62f)
+            }
+            drawPath(
+                green,
+                Brush.horizontalGradient(
+                    listOf(Color(0x0022C55E), Color(0xCC22C55E), Color(0x33A3E635), Color(0x0022C55E))
+                ),
+                style = Stroke(width = h * 0.075f, cap = StrokeCap.Round)
+            )
+            val violet = Path().apply {
+                moveTo(-w * 0.1f, h * 0.62f)
+                cubicTo(w * 0.30f, h * 0.40f, w * 0.62f, h * 0.74f, w * 1.1f, h * 0.44f)
+            }
+            drawPath(
+                violet,
+                Brush.horizontalGradient(
+                    listOf(Color(0x008B5CF6), Color(0xAA8B5CF6), Color(0x33D946EF), Color(0x008B5CF6))
+                ),
+                style = Stroke(width = h * 0.055f, cap = StrokeCap.Round)
+            )
+
+            // Glow, then the ring, then the disc.
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(Color(0x663B82F6), Color(0x221D4ED8), Color.Transparent),
+                    center = c,
+                    radius = r * 1.55f
+                ),
+                radius = r * 1.55f,
+                center = c
+            )
+            drawCircle(Color(0x553B82F6), radius = r * 1.20f, center = c, style = Stroke(width = 10f))
+            drawCircle(Color(0x884FC3FF), radius = r * 1.08f, center = c, style = Stroke(width = 7f))
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(Color(0xFF1E5BD6), Color(0xFF0B2A6B), Color(0xFF061733)),
+                    center = Offset(c.x, c.y - r * 0.3f),
+                    radius = r * 1.25f
+                ),
+                radius = r,
+                center = c
+            )
+            drawCircle(Color(0xAA7DD3FC), radius = r, center = c, style = Stroke(width = 4f))
+
+            // The two smaller planes either side.
+            drawPaperPlane(
+                center = Offset(c.x - r * 1.30f, c.y - r * 0.55f),
+                size = r * 0.52f,
+                tilt = -14f,
+                body = Color(0xFF7CC4FF),
+                fold = Color(0xFF3B82F6)
+            )
+            drawPaperPlane(
+                center = Offset(c.x + r * 1.32f, c.y - r * 0.42f),
+                size = r * 0.46f,
+                tilt = 12f,
+                body = Color(0xFF60A5FA),
+                fold = Color(0xFF2563EB)
+            )
+            // The main plane, white, inside the circle.
+            drawPaperPlane(
+                center = Offset(c.x, c.y - r * 0.22f),
+                size = r * 0.72f,
+                tilt = 0f,
+                body = Color.White,
+                fold = Color(0xFFDBEAFE)
+            )
         }
-        Spacer(Modifier.height(8.dp))
-        GlassCard(Modifier.fillMaxWidth()) {
-            if (last == null) {
-                Text(stringResource(R.string.last_none), style = MaterialTheme.typography.bodySmall, color = p.textDim)
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = p.accent2, modifier = Modifier.size(26.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            stringResource(R.string.last_sent, last.title),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = p.text
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Spacer(Modifier.height(150.dp))
+            Text(
+                stringResource(R.string.send_files),
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "شارك بسرعة وأمان",
+                color = Color(0xFFBFDBFE),
+                style = MaterialTheme.typography.labelSmall
+            )
+        }
+        // The tappable disc sits over the drawing.
+        Box(
+            Modifier
+                .size(224.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onClick)
+        )
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPaperPlane(
+    center: Offset,
+    size: Float,
+    tilt: Float,
+    body: Color,
+    fold: Color
+) {
+    rotate(tilt, pivot = center) {
+        val upper = Path().apply {
+            moveTo(center.x - size * 0.62f, center.y - size * 0.30f)
+            lineTo(center.x + size * 0.66f, center.y + size * 0.02f)
+            lineTo(center.x + size * 0.02f, center.y + size * 0.20f)
+            close()
+        }
+        drawPath(upper, body)
+        val lower = Path().apply {
+            moveTo(center.x - size * 0.60f, center.y - size * 0.26f)
+            lineTo(center.x + size * 0.02f, center.y + size * 0.20f)
+            lineTo(center.x - size * 0.10f, center.y + size * 0.58f)
+            close()
+        }
+        drawPath(lower, fold)
+        drawPath(
+            Path().apply {
+                moveTo(center.x - size * 0.60f, center.y - size * 0.26f)
+                lineTo(center.x + size * 0.02f, center.y + size * 0.20f)
+            },
+            Color(0x66000000),
+            style = Stroke(width = size * 0.02f)
+        )
+    }
+}
+
+private data class TileSpec(
+    val label: String,
+    val target: String,
+    val from: Color,
+    val to: Color,
+    val icon: Int
+)
+
+/** His six tiles, in his order and his colours. */
+private val tiles = listOf(
+    TileSpec("إرسال التطبيقات (APK)", "send:apk", Color(0xFF8B5CF6), Color(0xFF6D28D9), R.drawable.ic_apps),
+    TileSpec("إرسال الصور", "send:image", Color(0xFF22C55E), Color(0xFF15803D), R.drawable.ic_photo),
+    TileSpec("إرسال الفيديوهات", "send:video", Color(0xFFF97316), Color(0xFFC2410C), R.drawable.ic_video),
+    TileSpec("إدارة الملفات", "myfiles", Color(0xFF14B8A6), Color(0xFF0F766E), R.drawable.ic_folder),
+    TileSpec("استقبال الملفات", "receive", Color(0xFFEC4899), Color(0xFFBE185D), R.drawable.ic_download),
+    TileSpec("مشاركة عبر الرابط", "send:docs", Color(0xFF2563EB), Color(0xFF1D4ED8), R.drawable.ic_link)
+)
+
+@Composable
+private fun CategoryTiles(onOpen: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        tiles.chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { tile ->
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(Brush.linearGradient(listOf(tile.from, tile.to)))
+                            .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(24.dp))
+                            .clickable { onOpen(tile.target) }
+                            .padding(vertical = 16.dp, horizontal = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(
+                            painterResource(tile.icon),
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(30.dp)
                         )
+                        Spacer(Modifier.height(8.dp))
                         Text(
-                            DateUtils.getRelativeTimeSpanString(last.time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = p.textDim
+                            tile.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            lineHeight = 15.sp
                         )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PromoStrip(onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(Brush.horizontalGradient(listOf(Color(0xFF0A1B3D), Color(0xFF102A5C))))
+            .border(1.dp, p.cardBorder, RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(Color(0x332563EB)),
+            contentAlignment = Alignment.Center
+        ) { Text("‹", color = p.accent, fontSize = 16.sp) }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                "مشاركة أسرع وأكثر ذكاءً! 🚀",
+                style = MaterialTheme.typography.titleSmall,
+                color = p.text,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "نقل ملفاتك بكل سهولة بين الأجهزة",
+                style = MaterialTheme.typography.labelSmall,
+                color = p.textDim
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Speedometer()
+    }
+}
+
+@Composable
+private fun Speedometer() {
+    Canvas(Modifier.size(width = 54.dp, height = 34.dp)) {
+        val w = size.width
+        val h = size.height
+        val c = Offset(w / 2f, h * 0.86f)
+        val r = w * 0.42f
+        val start = 200f
+        val sweep = 140f
+        val steps = 18
+        for (i in 0 until steps) {
+            val a = Math.toRadians((start + sweep * i / (steps - 1)).toDouble())
+            val inner = if (i > steps * 0.66f) r * 0.62f else r * 0.72f
+            drawLine(
+                color = when {
+                    i < steps * 0.45f -> Color(0xFF38BDF8)
+                    i < steps * 0.7f -> Color(0xFF22D3EE)
+                    else -> Color(0xFFF43F5E)
+                },
+                start = Offset(c.x + (cos(a) * inner).toFloat(), c.y + (sin(a) * inner).toFloat()),
+                end = Offset(c.x + (cos(a) * r).toFloat(), c.y + (sin(a) * r).toFloat()),
+                strokeWidth = w * 0.045f,
+                cap = StrokeCap.Round
+            )
+        }
+        val na = Math.toRadians((start + sweep * 0.78f).toDouble())
+        drawLine(
+            color = Color.White,
+            start = c,
+            end = Offset(c.x + (cos(na) * r * 0.85f).toFloat(), c.y + (sin(na) * r * 0.85f).toFloat()),
+            strokeWidth = w * 0.05f,
+            cap = StrokeCap.Round
+        )
+        drawCircle(Color(0xFFF43F5E), radius = w * 0.06f, center = c)
     }
 }

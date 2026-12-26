@@ -14,6 +14,16 @@ data class HistoryEntry(
 class Prefs(ctx: Context) {
     private val sp = ctx.applicationContext.getSharedPreferences("nile_share", Context.MODE_PRIVATE)
 
+    /** What the welcome card calls him. Empty until he sets it. */
+    var userName: String
+        get() = sp.getString("user_name", "") ?: ""
+        set(v) = sp.edit().putString("user_name", v).apply()
+
+    /** The real points balance. Nothing awards points yet, so it stays 0. */
+    var points: Int
+        get() = sp.getInt("points", 0)
+        set(v) = sp.edit().putInt("points", v).apply()
+
     var themeMode: Int
         get() = sp.getInt("theme", 0)
         set(v) = sp.edit().putInt("theme", v).apply()
