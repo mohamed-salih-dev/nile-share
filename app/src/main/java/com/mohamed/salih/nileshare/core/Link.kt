@@ -264,6 +264,7 @@ class Link private constructor(
         onProgress: (Long) -> Unit,
         onFileProgress: (String, Long) -> Unit = { _, _ -> },
         onFileFailed: (String) -> Unit = { },
+        onBye: () -> Unit = { },
         onChat: (String) -> Unit,
         onAck: () -> Unit
     ) {
@@ -338,6 +339,7 @@ class Link private constructor(
                 "DONE" -> Unit
                 "BYE" -> {
                     ended = true
+                    onBye()
                     return
                 }
                 else -> {

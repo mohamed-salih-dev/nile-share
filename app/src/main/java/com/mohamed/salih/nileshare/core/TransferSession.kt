@@ -149,6 +149,9 @@ class TransferSession(private val ctx: Context) {
     /** No bytes for this long, and not paused, means the transfer is dead. */
     private val STALL_MS = 45_000L
 
+    /** How long one dial-back address gets before the others take over. */
+    private val DIAL_MS = 4_000L
+
     /** True when this phone's ROM refused to open a hotspot at all. */
     var hotspotFailed by mutableStateOf(false)
         private set
@@ -1143,8 +1146,11 @@ class TransferSession(private val ctx: Context) {
                 }
                 phase = "offering"
                 sendStage = "العرض اتبعت — مستني القبول"
-                var waited = 0
-                while (waited < OFFER_WAIT_MS) {
+                while (true) {
+                    if (phase == "cancelled") {
+                        waitingAccept = false
+                        return@Thread
+                    }
                     if (serving.get()) return@Thread
                     if (decision == false) {
                         waitingAccept = false
@@ -1164,13 +1170,6 @@ class TransferSession(private val ctx: Context) {
                     } catch (e: InterruptedException) {
                         return@Thread
                     }
-                    waited += 150
-                }
-                waitingAccept = false
-                if (!serving.get()) {
-                    sendStage = "مفيش رد"
-                    error = "الجهاز التاني ماردّش — سيبه على شاشة الاستقبال ودوس «قبول» هناك، أو ابعت تاني"
-                    phase = "error"
                 }
             } finally {
                 announcing = false
@@ -1324,6 +1323,14 @@ class TransferSession(private val ctx: Context) {
                         }
                     },
                     onProgress = { done -> updateProgress(done) },
+                    onBye = {
+                        // The other phone stopped on purpose. Never show this as
+                        // a finished transfer.
+                        if (phase == "receiving" || phase == "pulling" || phase == "offered") {
+                            error = "الطرف التاني قفل النقل — جرّب تاني وخلّي الشاشتين مفتوحين"
+                            phase = "error"
+                        }
+                    },
                     onFileFailed = { name ->
                         receiving = false
                         error = "الملف «$name» وصل ناقص فاتشال — جرّب تبع تاني"
@@ -1389,41 +1396,88 @@ class TransferSession(private val ctx: Context) {
         }
     }
 
+    /**
+     * Dials every address the offer carried at the same time, because one of
+     * them is usually the carrier's address that the other phone can never
+     * reach. The first phone that answers wins; the rest are closed. Trying
+     * them one after another cost up to four seconds each, with the screen
+     * saying nothing.
+     */
     private fun dialBack(addrs: List<String>, targetPort: Int) {
-        var last = ""
-        for (addr in addrs) {
-            try {
-                val s = Socket()
-                s.connect(InetSocketAddress(addr, targetPort), 4000)
-                s.tcpNoDelay = true
-                s.soTimeout = 15_000
-                val conn = Link.fromSocket(s)
-                conn.sendHello(myName, instanceId)
-                val name = conn.readHello()
-                val id = conn.readHelloId()
-                if (id == instanceId) {
-                    conn.close()
-                    last = "نفس الجهاز"
-                    continue
-                }
-                s.soTimeout = 0
-                conn.sendPull()
-                val old = link
-                link = conn
-                if (name.isNotBlank()) peerName = name
-                try {
-                    old?.close()
-                } catch (e: Exception) {
-                    // ignore
-                }
-                hsNote = "اتصلت بالجهاز التاني — بستنى الملفات…"
-                startReadingOn(conn)
-                return
-            } catch (e: Exception) {
-                last = e.message ?: e.javaClass.simpleName
-            }
+        val list = dialOrder(addrs)
+        if (list.isEmpty()) {
+            fallBackToOfferSocket(emptyList(), targetPort, "مفيش عنوان")
+            return
         }
-        // Dial-back failed: the connection the offer came on can still carry it.
+        val won = java.util.concurrent.atomic.AtomicBoolean(false)
+        val done = java.util.concurrent.atomic.AtomicInteger(0)
+        val failures = java.util.Collections.synchronizedList(mutableListOf<String>())
+        hsNote = if (list.size == 1) "بفتح الاتصال بالجهاز التاني…" else "بجرب ${list.size} عنوان للجهاز التاني…"
+        list.forEach { addr ->
+            Thread {
+                try {
+                    val s = Socket()
+                    s.connect(InetSocketAddress(addr, targetPort), DIAL_MS.toInt())
+                    s.tcpNoDelay = true
+                    s.soTimeout = 15_000
+                    val conn = Link.fromSocket(s)
+                    conn.sendHello(myName, instanceId)
+                    val name = conn.readHello()
+                    val id = conn.readHelloId()
+                    if (id == instanceId) {
+                        conn.close()
+                        failures.add("نفس الجهاز")
+                    } else if (won.compareAndSet(false, true)) {
+                        s.soTimeout = 0
+                        conn.sendPull()
+                        val old = link
+                        link = conn
+                        if (name.isNotBlank()) peerName = name
+                        try {
+                            old?.close()
+                        } catch (e: Exception) {
+                            // ignore
+                        }
+                        hsNote = "اتصلت بالجهاز التاني — بستنى الملفات…"
+                        startReadingOn(conn)
+                    } else {
+                        // Another address already won.
+                        conn.close()
+                    }
+                } catch (e: Exception) {
+                    failures.add(e.javaClass.simpleName)
+                } finally {
+                    done.incrementAndGet()
+                }
+            }.also { it.isDaemon = true; it.start() }
+        }
+        Thread {
+            val deadline = System.currentTimeMillis() + DIAL_MS + 2_000
+            while (System.currentTimeMillis() < deadline && !won.get() && done.get() < list.size) {
+                try {
+                    Thread.sleep(50)
+                } catch (e: InterruptedException) {
+                    return@Thread
+                }
+            }
+            if (!won.get()) fallBackToOfferSocket(list, targetPort, failures.firstOrNull() ?: "مفيش رد")
+        }.also { it.isDaemon = true; it.start() }
+    }
+
+    /** The addresses worth dialling, best first, without repeats. */
+    fun dialOrder(addrs: List<String>): List<String> {
+        val clean = addrs.filter { it.isNotBlank() }.distinct()
+        // The hotspot's own range first: that is where the other phone lives.
+        val local = clean.filter { it.startsWith("192.168.") }
+        val rest = clean.filterNot { it.startsWith("192.168.") }
+        return (local + rest).take(6)
+    }
+
+    /**
+     * Nothing answered. The connection the offer came on can still carry the
+     * files, so the transfer falls back to it instead of failing outright.
+     */
+    private fun fallBackToOfferSocket(addrs: List<String>, targetPort: Int, last: String) {
         val l = liveLink()
         if (l != null) {
             try {
@@ -1432,10 +1486,14 @@ class TransferSession(private val ctx: Context) {
                 phase = "receiving"
                 return
             } catch (e: Exception) {
-                last = e.message ?: last
+                // fall through to the message below
             }
         }
-        error = "مش قادر أوصل للجهاز التاني على ${addrs.joinToString(" / ")}:$targetPort ($last) — خلّي الجهازين على نفس الشبكة وجرّب تاني"
+        error = if (addrs.isEmpty()) {
+            "مش قادر أوصل للجهاز التاني — خلّي الجهازين على نفس الشبكة وجرّب تاني"
+        } else {
+            "مش قادر أوصل للجهاز التاني على ${addrs.joinToString(" / ")}:$targetPort — خلّي الجهازين على نفس الشبكة وجرّب تاني"
+        }
         hsNote = null
         phase = "offered"
     }
