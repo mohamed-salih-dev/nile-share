@@ -15,6 +15,10 @@ import java.net.Socket
 
 data class Offer(val name: String, val size: Long)
 
+/** One file name, safe on every filesystem the app writes to. */
+fun safeFileName(name: String): String =
+    name.replace(Regex("[\\\\/:*?\"<>|]"), "_").take(80).ifEmpty { "file" }
+
 /** A file whose bytes ran out before its declared size. */
 class ShortFileException(val fileName: String, val written: Long, val declared: Long) :
     java.io.IOException("short file: $fileName ($written of $declared)")
@@ -73,6 +77,9 @@ class Link private constructor(
         }
 
     companion object {
+        /** Well under the 64 KB one UTF frame can carry. */
+        const val CHAT_LIMIT = 30_000
+
         fun host(port: Int, timeoutMs: Int = 120_000): Link {
             ServerSocket().use { server ->
                 server.reuseAddress = true
@@ -158,10 +165,35 @@ class Link private constructor(
         return (0 until count).map { Offer(input.readUTF(), input.readLong()) }
     }
 
-    /** "I accept — send me the files on this connection." */
-    fun sendPull() {
+    /**
+     * "I accept — send me the files on this connection, and skip what I already
+     * have." The map is file name to bytes already on disk, so a retry after a
+     * dropped connection continues instead of starting over.
+     */
+    fun sendPull(resume: Map<String, Long> = emptyMap()) {
         output.writeUTF("PULL")
+        output.writeUTF("RESUME")
+        output.writeInt(resume.size)
+        resume.forEach { (name, offset) ->
+            output.writeUTF(name)
+            output.writeLong(offset)
+        }
         output.flush()
+    }
+
+    /** Read the resume map that follows PULL. Empty when the other side has none. */
+    fun readPullResume(): Map<String, Long> {
+        val tag = try {
+            input.readUTF()
+        } catch (e: Exception) {
+            return emptyMap()
+        }
+        if (tag != "RESUME") return emptyMap()
+        val count = input.readInt()
+        if (count <= 0) return emptyMap()
+        val map = mutableMapOf<String, Long>()
+        repeat(count) { map[input.readUTF()] = input.readLong() }
+        return map
     }
 
     /** The first command on a fresh connection the other phone opened. */
@@ -186,8 +218,11 @@ class Link private constructor(
     }
 
     fun sendChat(text: String) {
+        // A frame carries at most 64 KB, and a long paste would throw instead of
+        // sending, so a message that long is cut with a visible marker.
+        val body = if (text.length > CHAT_LIMIT) text.take(CHAT_LIMIT) + "…" else text
         output.writeUTF("CHAT")
-        output.writeUTF(text)
+        output.writeUTF(body)
         output.flush()
     }
 
@@ -204,8 +239,9 @@ class Link private constructor(
         sizes: List<Long>,
         onProgress: (Long) -> Unit,
         onFileProgress: (Int, Long) -> Unit = { _, _ -> },
-        onFileSkipped: (String) -> Unit = { }
-    ) = sendBatch(names, sizes, onProgress, onFileProgress, onFileSkipped) { index ->
+        onFileSkipped: (String) -> Unit = { },
+        resume: Map<String, Long> = emptyMap()
+    ) = sendBatch(names, sizes, onProgress, onFileProgress, onFileSkipped, resume) { index ->
         try {
             ctx.contentResolver.openInputStream(uris[index])
         } catch (e: Exception) {
@@ -220,9 +256,12 @@ class Link private constructor(
         onProgress: (Long) -> Unit,
         onFileProgress: (Int, Long) -> Unit = { _, _ -> },
         onFileSkipped: (String) -> Unit = { },
+        resume: Map<String, Long> = emptyMap(),
         open: (Int) -> java.io.InputStream?
     ) {
-        var sent = 0L
+        // Bytes the other phone already has count as sent, so the bar starts
+        // where the last attempt stopped.
+        var sent = names.sumOf { resume[it] ?: 0L }
         names.indices.forEach { index ->
             val raw = open(index)
             if (raw == null) {
@@ -235,6 +274,15 @@ class Link private constructor(
                 output.writeUTF(names[index])
                 output.writeLong(sizes[index])
                 val buffer = ByteArray(32 * 1024)
+                // Skip what the other phone already has on disk.
+                val skip = (resume[names[index]] ?: 0L).coerceIn(0L, sizes[index])
+                var dropped = 0L
+                while (dropped < skip) {
+                    val n = source.read(buffer, 0, minOf(buffer.size.toLong(), skip - dropped).toInt())
+                    if (n <= 0) break
+                    dropped += n
+                }
+                written = dropped
                 while (true) {
                     if (cancelled) throw InterruptedException("cancelled")
                     while (paused && !cancelled) Thread.sleep(120)
@@ -281,14 +329,15 @@ class Link private constructor(
                 "FILE" -> {
                     val name = input.readUTF()
                     val size = input.readLong()
-                    val safe = name.replace(Regex("[\\\\/:*?\"<>|]"), "_").take(80).ifEmpty { "file" }
-                    val target = unique(dir, safe)
-                    onFileStart(target.name, size)
+                    val safe = safeFileName(name)
+                    val part = File(dir, safe + ".part")
+                    val have = if (part.exists()) part.length().coerceAtMost(size) else 0L
+                    onFileStart(safe, size)
                     var short = false
                     try {
-                        FileOutputStream(target).use { out ->
+                        FileOutputStream(part, have > 0 && have < size).use { out ->
                             val buffer = ByteArray(32 * 1024)
-                            var remaining = size
+                            var remaining = size - have
                             while (remaining > 0) {
                                 if (cancelled) throw InterruptedException("cancelled")
                                 while (paused && !cancelled) Thread.sleep(120)
@@ -301,22 +350,27 @@ class Link private constructor(
                                 remaining -= read
                                 total += read
                                 onProgress(total)
-                                onFileProgress(target.name, size - remaining)
+                                onFileProgress(safe, size - remaining)
                             }
                         }
                     } catch (e: Exception) {
-                        target.delete()
-                        onFileFailed(target.name)
+                        part.delete()
+                        onFileFailed(safe)
                         ended = true
                         throw e
                     }
                     if (short) {
                         // Never leave a half file sitting where a complete one
                         // is expected, and never keep parsing a broken frame.
-                        target.delete()
-                        onFileFailed(target.name)
+                        part.delete()
+                        onFileFailed(safe)
                         ended = true
                         return
+                    }
+                    val target = unique(dir, safe)
+                    if (!part.renameTo(target)) {
+                        part.copyTo(target, overwrite = true)
+                        part.delete()
                     }
                 }
                 "OFFER" -> {

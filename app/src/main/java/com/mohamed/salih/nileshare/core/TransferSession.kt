@@ -962,7 +962,11 @@ class TransferSession(private val ctx: Context) {
                 out.writeUTF("PING")
                 out.flush()
                 val got = inp.readUTF()
-                selfTest = if (got == "PING") "السوكيت شغال على بورت $testPort" else "رد غير متوقع: $got"
+                selfTest = if (got == "PING") {
+                    "السوكيت شغال على بورت $testPort — ده يثبت الشبكة جوه التليفون بس، مش الاتصال بالتليفون التاني"
+                } else {
+                    "رد غير متوقع: $got"
+                }
             } catch (e: Exception) {
                 selfTest = "فشل: ${e.message ?: e.javaClass.simpleName}"
             } finally {
@@ -1180,8 +1184,29 @@ class TransferSession(private val ctx: Context) {
         }
     }
 
+    /** Where received files are written, and where a partial file waits. */
+    private fun receiveDir(): java.io.File = java.io.File(ctx.filesDir, "files/in")
+
+    /**
+     * What the other phone already has for this offer: a .part file with a real
+     * length means a previous attempt stopped there, so the sender can carry on
+     * from that byte instead of starting the file again.
+     */
+    private fun resumeMap(): Map<String, Long> {
+        val dir = receiveDir()
+        val map = mutableMapOf<String, Long>()
+        offers.forEach { offer ->
+            val part = java.io.File(dir, safeFileName(offer.name) + ".part")
+            if (part.exists()) {
+                val have = part.length()
+                if (have in 1 until offer.size) map[offer.name] = have
+            }
+        }
+        return map
+    }
+
     /** Streams the files over whichever connection won: dial-back or old socket. */
-    private fun startSendingOn(l: Link) {
+    private fun startSendingOn(l: Link, resume: Map<String, Long> = emptyMap()) {
         Thread {
             try {
                 phase = "sending"
@@ -1199,7 +1224,8 @@ class TransferSession(private val ctx: Context) {
                             if (index in list.indices) list[index] = list[index].copy(done = inFile)
                         }
                     },
-                    onFileSkipped = { name -> skipped += name }
+                    onFileSkipped = { name -> skipped += name },
+                    resume = resume
                 )
                 stopKeepAlive()
                 if (skipped.isEmpty()) {
@@ -1257,6 +1283,8 @@ class TransferSession(private val ctx: Context) {
                 conn.close()
                 return
             }
+            // What the other phone already has, so a retry continues.
+            val resume = if (command == "PULL") conn.readPullResume() else emptyMap()
             if (!serving.compareAndSet(false, true)) {
                 conn.close()
                 return
@@ -1271,7 +1299,7 @@ class TransferSession(private val ctx: Context) {
             } catch (e: Exception) {
                 // ignore
             }
-            startSendingOn(conn)
+            startSendingOn(conn, resume)
         } catch (e: Exception) {
             try {
                 l?.close()
@@ -1297,7 +1325,7 @@ class TransferSession(private val ctx: Context) {
         Thread {
             try {
                 l.receiveLoop(
-                    File(ctx.filesDir, "files/in"),
+                    receiveDir(),
                     onOffer = { addrs, theirPort, list ->
                         // Where the offer came from is what accept dials back to.
                         offerAddrs = (addrs.filter { it.isNotBlank() } +
