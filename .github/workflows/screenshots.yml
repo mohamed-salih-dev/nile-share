@@ -1,0 +1,44 @@
+name: Screenshots
+
+# Renders the real composables on the JVM and uploads one PNG per screen.
+# This is a separate workflow on purpose: Paparazzi needs a Java 21 runtime, and
+# the release build must keep running on the runtime it already uses.
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # The Paparazzi plugin is injected here, in the runner's copy only, so the
+      # committed build files never depend on it.
+      - name: Add the renderer to this copy
+        run: |
+          python3 - <<'EOF'
+          import re
+          p = 'app/build.gradle.kts'
+          s = open(p, encoding='utf-8').read()
+          s = s.replace('plugins {', 'plugins {\n    id("app.cash.paparazzi") version "2.0.0-alpha06"', 1)
+          open(p, 'w', encoding='utf-8').write(s)
+          print(open(p, encoding='utf-8').read()[:200])
+          EOF
+
+      - name: Render the screens
+        run: ./gradlew --no-daemon recordPaparazziDebug
+
+      - name: Upload the renders
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: app/src/test/snapshots/images/**
+          if-no-files-found: warn
