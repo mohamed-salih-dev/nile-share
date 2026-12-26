@@ -616,8 +616,9 @@ class TransferSession(private val ctx: Context) {
             return
         }
         if (WifiDirect.missing(ctx).isNotEmpty()) {
-            error = "محتاج صلاحية «الأجهزة القريبة» (وعلى أندرويد ١٢ وتحت صلاحية الموقع) الأول"
+            error = "محتاج صلاحية الموقع (وصلاحية الأجهزة القريبة على أندرويد ١٣ وفوق) عشان يشغّل نقطة الاتصال — دوس «اسمح» وجرّب تاني"
             hsNote = null
+            needsPermission = true
             return
         }
         // Wi-Fi Direct scanning and an access point cannot run together on
@@ -693,6 +694,14 @@ class TransferSession(private val ctx: Context) {
         error = null
         if (ssid.isBlank()) {
             error = "اسم الشبكة فاضي"
+            return
+        }
+        // Joining uses WifiNetworkSpecifier, which needs fine location on every
+        // Android version. Ask here, at the moment it is needed, instead of
+        // letting the platform refuse the request with a class name.
+        if (WifiDirect.missing(ctx).isNotEmpty()) {
+            error = "محتاج صلاحية الموقع عشان يدخل على شبكة الجهاز التاني — دوس «اسمح» وجرّب تاني"
+            needsPermission = true
             return
         }
         transport = Transport.HOTSPOT

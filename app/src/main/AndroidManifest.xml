@@ -21,11 +21,13 @@
     <!-- Wi-Fi Direct: discovering and joining nearby devices without any internet -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" android:maxSdkVersion="32" />
+    <!-- Joining a hotspot uses WifiNetworkSpecifier, which needs fine location on
+         every API level, including 13 and later where NEARBY_WIFI_DEVICES exists.
+         Declaring it only up to 32 is what made the join fail on modern phones. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission
         android:name="android.permission.NEARBY_WIFI_DEVICES"
-        android:usesPermissionFlags="neverForLocation"
         tools:targetApi="33" />
 
     <!-- Scanning the other phone's join code for the hotspot mode; no photos are stored -->

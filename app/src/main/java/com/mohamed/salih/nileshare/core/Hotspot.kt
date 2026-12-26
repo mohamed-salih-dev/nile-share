@@ -392,7 +392,7 @@ class HotspotGuest(private val ctx: Context) {
         try {
             manager.requestNetwork(plain, cb, 45_000)
         } catch (e: SecurityException) {
-            onError("أندرويد رفض طلب الشبكة — صلاحية الموقع للتطبيق لازم تكون مفتوحة (السماح عند الاستخدام)")
+            onError("محتاج صلاحية الموقع للتطبيق عشان يدخل على شبكة الجهاز التاني — افتحها من إعدادات التطبيق وجرّب تاني")
         } catch (e: IllegalArgumentException) {
             onError("اسم الشبكة أو كلمة السر مش مقبولين — امسح الكود تاني")
         } catch (e: Exception) {

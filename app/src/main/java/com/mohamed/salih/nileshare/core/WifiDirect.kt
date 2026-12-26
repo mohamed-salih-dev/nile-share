@@ -53,17 +53,28 @@ class WifiDirect(private val ctx: Context) {
     companion object {
         const val PORT = 8988
 
-        fun permissions(): Array<String> =
-            if (Build.VERSION.SDK_INT >= 33) {
-                arrayOf(Manifest.permission.NEARBY_WIFI_DEVICES)
-            } else {
-                // Coarse is declared alongside fine: the Wi-Fi APIs on Android 11
-                // check the pair, and a grant of fine alone does not always cover it.
-                arrayOf(
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
-                )
-            }
+        /**
+         * What the transfer actually needs, by API level. On 13 and later the
+         * nearby-devices permission covers the hotspot and the scan, but joining
+         * a network through WifiNetworkSpecifier still needs fine location, so
+         * both are asked for together — at the moment the flow needs them.
+         */
+        fun permissionsFor(sdk: Int): List<String> = if (sdk >= 33) {
+            listOf(
+                Manifest.permission.NEARBY_WIFI_DEVICES,
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            )
+        } else {
+            // Coarse is declared alongside fine: the Wi-Fi APIs on Android 11
+            // check the pair, and a grant of fine alone does not always cover it.
+            listOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            )
+        }
+
+        fun permissions(): Array<String> = permissionsFor(Build.VERSION.SDK_INT).toTypedArray()
 
         fun missing(ctx: Context): List<String> =
             permissions().filter {
