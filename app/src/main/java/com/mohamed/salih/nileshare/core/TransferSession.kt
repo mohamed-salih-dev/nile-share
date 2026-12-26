@@ -1171,6 +1171,7 @@ class TransferSession(private val ctx: Context) {
                 lastTick = System.currentTimeMillis()
                 lastBytes = 0
                 fileProgress = sendNames.zip(sendSizes) { n, sz -> FileProgress(n, sz, 0L) }
+                val skipped = mutableListOf<String>()
                 l.sendFiles(
                     ctx, sendUris, sendNames, sendSizes,
                     onProgress = { done -> updateProgress(done) },
@@ -1178,15 +1179,29 @@ class TransferSession(private val ctx: Context) {
                         fileProgress = fileProgress.toMutableList().also { list ->
                             if (index in list.indices) list[index] = list[index].copy(done = inFile)
                         }
-                    }
+                    },
+                    onFileSkipped = { name -> skipped += name }
                 )
-                phase = "done"
-                sendStage = "اتبعت"
+                if (skipped.isEmpty()) {
+                    phase = "done"
+                    sendStage = "اتبعت"
+                } else {
+                    // The rest went; these never started, and he has to know which.
+                    phase = "error"
+                    error = "اتبعت الباقي، بس مش قادر أقرا: ${skipped.joinToString("، ")} — اختارهم تاني وجرب"
+                }
+            } catch (e: ShortFileException) {
+                if (link === l) link = null
+                sendStage = "الارسال وقف"
+                if (phase != "cancelled") {
+                    error = "الملف «${e.fileName}» مش كامل على الجهاز، فالإرسال وقف — جرّب تبع الملفات تاني"
+                    phase = "error"
+                }
             } catch (e: Exception) {
                 if (link === l) link = null
                 sendStage = "الارسال وقف"
                 if (phase != "cancelled") {
-                    error = "الإرسال وقف عند ${sendNames.firstOrNull() ?: "الملف"}: ${e.message ?: e.javaClass.simpleName}"
+                    error = "الإرسال وقف قبل ما يخلص — خلّي الشاشتين مفتوحين وجرّب تاني"
                     phase = "error"
                 }
             }
@@ -1285,6 +1300,11 @@ class TransferSession(private val ctx: Context) {
                         }
                     },
                     onProgress = { done -> updateProgress(done) },
+                    onFileFailed = { name ->
+                        receiving = false
+                        error = "الملف «$name» وصل ناقص فاتشال — جرّب تبع تاني"
+                        phase = "error"
+                    },
                     onChat = { text -> addIncoming(text) },
                     onAck = { }
                 )
@@ -1297,7 +1317,7 @@ class TransferSession(private val ctx: Context) {
                 if (link === l) {
                     link = null
                     if (phase != "cancelled") {
-                        error = "الاستقبال وقف: ${e.message ?: "خطأ"}"
+                        error = "الاستقبال وقف قبل ما يخلص — خلّي الشاشتين مفتوحين وجرّب تاني"
                         phase = "error"
                     }
                 }

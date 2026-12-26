@@ -15,6 +15,10 @@ import java.net.Socket
 
 data class Offer(val name: String, val size: Long)
 
+/** A file whose bytes ran out before its declared size. */
+class ShortFileException(val fileName: String, val written: Long, val declared: Long) :
+    java.io.IOException("short file: $fileName ($written of $declared)")
+
 /**
  * One TCP connection between two devices, carrying files and chat with the same
  * framing. Every message is a UTF type tag followed by its payload:
@@ -187,36 +191,66 @@ class Link private constructor(
         output.flush()
     }
 
+    /**
+     * Streams one batch of files. The stream for each file is opened before its
+     * header goes on the wire, so a file the app cannot read is skipped out
+     * loud instead of putting a header with no bytes behind it (which used to
+     * make the receiver read the next header as file content).
+     */
     fun sendFiles(
         ctx: Context,
         uris: List<Uri>,
         names: List<String>,
         sizes: List<Long>,
         onProgress: (Long) -> Unit,
-        onFileProgress: (Int, Long) -> Unit = { _, _ -> }
+        onFileProgress: (Int, Long) -> Unit = { _, _ -> },
+        onFileSkipped: (String) -> Unit = { }
+    ) = sendBatch(names, sizes, onProgress, onFileProgress, onFileSkipped) { index ->
+        try {
+            ctx.contentResolver.openInputStream(uris[index])
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** The same, with the stream opening handed in so it can be tested. */
+    fun sendBatch(
+        names: List<String>,
+        sizes: List<Long>,
+        onProgress: (Long) -> Unit,
+        onFileProgress: (Int, Long) -> Unit = { _, _ -> },
+        onFileSkipped: (String) -> Unit = { },
+        open: (Int) -> java.io.InputStream?
     ) {
         var sent = 0L
-        var inFile = 0L
-        uris.forEachIndexed { index, uri ->
-            output.writeUTF("FILE")
-            output.writeUTF(names[index])
-            output.writeLong(sizes[index])
-            inFile = 0L
-            ctx.contentResolver.openInputStream(uri)?.use { raw ->
+        names.indices.forEach { index ->
+            val raw = open(index)
+            if (raw == null) {
+                onFileSkipped(names[index])
+                return@forEach
+            }
+            var written = 0L
+            raw.use { source ->
+                output.writeUTF("FILE")
+                output.writeUTF(names[index])
+                output.writeLong(sizes[index])
                 val buffer = ByteArray(32 * 1024)
                 while (true) {
                     if (cancelled) throw InterruptedException("cancelled")
                     while (paused && !cancelled) Thread.sleep(120)
-                    val read = raw.read(buffer)
+                    val read = source.read(buffer)
                     if (read <= 0) break
                     output.write(buffer, 0, read)
                     sent += read
-                    inFile += read
+                    written += read
                     onProgress(sent)
-                    onFileProgress(index, inFile)
+                    onFileProgress(index, written)
                 }
+                output.flush()
             }
-            output.flush()
+            // A file that ends early leaves the frame short; the receiver would
+            // read the next header as file content, so the batch stops here.
+            if (written != sizes[index]) throw ShortFileException(names[index], written, sizes[index])
         }
         sendDone()
     }
@@ -229,6 +263,7 @@ class Link private constructor(
         onFileStart: (String, Long) -> Unit,
         onProgress: (Long) -> Unit,
         onFileProgress: (String, Long) -> Unit = { _, _ -> },
+        onFileFailed: (String) -> Unit = { },
         onChat: (String) -> Unit,
         onAck: () -> Unit
     ) {
@@ -248,20 +283,39 @@ class Link private constructor(
                     val safe = name.replace(Regex("[\\\\/:*?\"<>|]"), "_").take(80).ifEmpty { "file" }
                     val target = unique(dir, safe)
                     onFileStart(target.name, size)
-                    FileOutputStream(target).use { out ->
-                        val buffer = ByteArray(32 * 1024)
-                        var remaining = size
-                        while (remaining > 0) {
-                            if (cancelled) throw InterruptedException("cancelled")
-                            while (paused && !cancelled) Thread.sleep(120)
-                            val read = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
-                            if (read <= 0) break
-                            out.write(buffer, 0, read)
-                            remaining -= read
-                            total += read
-                            onProgress(total)
-                            onFileProgress(target.name, size - remaining)
+                    var short = false
+                    try {
+                        FileOutputStream(target).use { out ->
+                            val buffer = ByteArray(32 * 1024)
+                            var remaining = size
+                            while (remaining > 0) {
+                                if (cancelled) throw InterruptedException("cancelled")
+                                while (paused && !cancelled) Thread.sleep(120)
+                                val read = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                                if (read <= 0) {
+                                    short = true
+                                    break
+                                }
+                                out.write(buffer, 0, read)
+                                remaining -= read
+                                total += read
+                                onProgress(total)
+                                onFileProgress(target.name, size - remaining)
+                            }
                         }
+                    } catch (e: Exception) {
+                        target.delete()
+                        onFileFailed(target.name)
+                        ended = true
+                        throw e
+                    }
+                    if (short) {
+                        // Never leave a half file sitting where a complete one
+                        // is expected, and never keep parsing a broken frame.
+                        target.delete()
+                        onFileFailed(target.name)
+                        ended = true
+                        return
                     }
                 }
                 "OFFER" -> {
