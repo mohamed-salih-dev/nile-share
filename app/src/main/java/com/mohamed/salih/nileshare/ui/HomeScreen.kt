@@ -241,13 +241,13 @@ private fun HomeHero() {
         )
         drawOval(
             color = Color(0x3DFFFFFF),
-            topLeft = Offset(w * 0.29f, h * 0.86f), size = Size(w * 0.42f, h * 0.07f)
+            topLeft = Offset(w * 0.31f, h * 0.875f), size = Size(w * 0.38f, h * 0.065f)
         )
 
         fun phone(px: Float, tilt: Float, envelope: Boolean) {
-            val pw = w * 0.172f
-            val ph = h * 0.63f
-            val y = h * 0.12f
+            val pw = w * 0.180f
+            val ph = h * 0.70f
+            val y = h * 0.135f
             rotate(tilt, pivot = Offset(px + pw / 2f, y + ph / 2f)) {
                 drawOval(
                     color = Color(0x33203A8F),
@@ -304,22 +304,22 @@ private fun HomeHero() {
                 )
             }
         }
-        phone(w * 0.055f, 15f, envelope = true)
-        phone(w * 0.772f, -15f, envelope = false)
+        phone(w * 0.045f, 15f, envelope = true)
+        phone(w * 0.775f, -15f, envelope = false)
 
         // The white ribbon from one phone to the other.
         val trail = Path().apply {
-            moveTo(w * 0.265f, h * 0.615f)
-            cubicTo(w * 0.36f, h * 0.40f, w * 0.60f, h * 0.40f, w * 0.755f, h * 0.50f)
+            moveTo(w * 0.275f, h * 0.545f)
+            cubicTo(w * 0.38f, h * 0.655f, w * 0.62f, h * 0.655f, w * 0.755f, h * 0.535f)
         }
         drawPath(trail, Color(0x2EFFFFFF), style = Stroke(width = 62f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
         drawPath(trail, Color(0x5CFFFFFF), style = Stroke(width = 34f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
         drawPath(trail, Color(0xF2FFFFFF), style = Stroke(width = 13f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
 
         // The folded paper plane, nose to the right.
-        val px = w * 0.425f
-        val py = h * 0.40f
-        val s = w * 0.150f
+        val px = w * 0.412f
+        val py = h * 0.375f
+        val s = w * 0.158f
         drawOval(
             color = Color(0x1F1B3F9E),
             topLeft = Offset(px + s * 0.02f, py + s * 0.86f),
@@ -347,7 +347,7 @@ private fun HomeHero() {
         drawPath(
             lower,
             Brush.linearGradient(
-                listOf(Color(0xFF2C7BF2), Color(0xFF1657CE)),
+                listOf(Color(0xFF2472EA), Color(0xFF0E4BB8)),
                 start = Offset(px, py), end = Offset(px + s * 0.5f, py + s * 0.9f)
             )
         )
@@ -493,12 +493,12 @@ private fun DrawerIcon() {
         // The tall back panel the arrow sits on.
         drawRoundRect(
             brush = Brush.verticalGradient(listOf(Color(0xFF8577F5), Color(0xFF5B4AE2))),
-            topLeft = Offset(w * 0.27f, w * 0.04f), size = Size(w * 0.46f, w * 0.44f),
+            topLeft = Offset(w * 0.30f, w * 0.04f), size = Size(w * 0.40f, w * 0.42f),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.10f, w * 0.10f)
         )
         drawRoundRect(
             color = Color(0x33FFFFFF),
-            topLeft = Offset(w * 0.31f, w * 0.07f), size = Size(w * 0.16f, w * 0.34f),
+            topLeft = Offset(w * 0.34f, w * 0.07f), size = Size(w * 0.13f, w * 0.32f),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.06f, w * 0.06f)
         )
         val arrow = Path().apply {
