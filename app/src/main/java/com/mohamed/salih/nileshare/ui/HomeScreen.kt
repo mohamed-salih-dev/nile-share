@@ -96,13 +96,14 @@ fun HomeContent(
         ) {
             CircleIcon("☰", onMenu)
             Spacer(Modifier.weight(1f))
-            Box {
+            Box(contentAlignment = Alignment.Center) {
                 CircleIcon("", onBell)
                 BellGlyph()
                 Box(
                     Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 3.dp, y = 1.dp)
                         .size(9.dp)
-                        .offset(x = 30.dp, y = (-14).dp)
                         .clip(CircleShape)
                         .background(MockRed)
                 )
@@ -216,139 +217,155 @@ private fun BellGlyph() {
 }
 
 @Composable
-/** His hero: soft panel, two tilted phones, the ribbon trail and the folded plane. */
 private fun HomeHero() {
     Canvas(Modifier.fillMaxWidth().height(252.dp)) {
         val w = size.width
         val h = size.height
         val cx = w / 2f
         val panel = androidx.compose.ui.geometry.RoundRect(
-            w * 0.025f, h * 0.02f, w * 0.975f, h * 0.98f,
-            androidx.compose.ui.geometry.CornerRadius(h * 0.26f, h * 0.26f)
+            w * 0.025f, h * 0.015f, w * 0.975f, h * 0.985f,
+            androidx.compose.ui.geometry.CornerRadius(h * 0.30f, h * 0.30f)
         )
         drawPath(
             Path().apply { addRoundRect(panel) },
             Brush.verticalGradient(
-                listOf(Color(0xFFF0F2FE), Color(0xFFD8DFFC), Color(0xFFE3E7FE))
+                listOf(Color(0xFFF3F5FE), Color(0xFFD4DCFC), Color(0xFFE2E6FE))
             )
         )
         drawCircle(
             brush = Brush.radialGradient(
-                listOf(Color(0x88FFFFFF), Color(0x00FFFFFF)),
-                center = Offset(cx, h * 0.40f), radius = h * 0.62f
+                listOf(Color(0x99FFFFFF), Color(0x00FFFFFF)),
+                center = Offset(cx, h * 0.36f), radius = h * 0.60f
             ),
-            radius = h * 0.62f, center = Offset(cx, h * 0.40f)
+            radius = h * 0.60f, center = Offset(cx, h * 0.36f)
         )
         drawOval(
-            color = Color(0x66FFFFFF),
-            topLeft = Offset(w * 0.20f, h * 0.84f), size = Size(w * 0.60f, h * 0.11f)
+            color = Color(0x3DFFFFFF),
+            topLeft = Offset(w * 0.29f, h * 0.86f), size = Size(w * 0.42f, h * 0.07f)
         )
 
         fun phone(px: Float, tilt: Float, envelope: Boolean) {
-            val pw = w * 0.152f
-            val ph = h * 0.60f
-            val y = h * 0.17f
+            val pw = w * 0.172f
+            val ph = h * 0.63f
+            val y = h * 0.12f
             rotate(tilt, pivot = Offset(px + pw / 2f, y + ph / 2f)) {
                 drawOval(
                     color = Color(0x33203A8F),
-                    topLeft = Offset(px - pw * 0.10f, y + ph * 0.93f),
-                    size = Size(pw * 1.20f, h * 0.07f)
+                    topLeft = Offset(px - pw * 0.12f, y + ph * 0.94f),
+                    size = Size(pw * 1.24f, h * 0.06f)
                 )
                 drawRoundRect(
                     brush = Brush.linearGradient(
-                        listOf(Color(0xFF2A3B78), Color(0xFF0C1A48))
+                        listOf(Color(0xFF2E4079), Color(0xFF0C1A48))
                     ),
                     topLeft = Offset(px, y), size = Size(pw, ph),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(pw * 0.22f, pw * 0.22f)
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(pw * 0.23f, pw * 0.23f)
                 )
                 drawRoundRect(
                     brush = Brush.verticalGradient(
-                        listOf(Color(0xFFA6CFFF), Color(0xFF4E8BF7), Color(0xFF2C68EF))
+                        listOf(Color(0xFFC6E2FF), Color(0xFF7CB2FB), Color(0xFF4F8CF2))
                     ),
-                    topLeft = Offset(px + pw * 0.085f, y + ph * 0.055f),
-                    size = Size(pw * 0.83f, ph * 0.89f),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(pw * 0.16f, pw * 0.16f)
+                    topLeft = Offset(px + pw * 0.075f, y + ph * 0.05f),
+                    size = Size(pw * 0.85f, ph * 0.90f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(pw * 0.17f, pw * 0.17f)
                 )
                 if (envelope) {
-                    val ex = px + pw * 0.20f
-                    val ey = y + ph * 0.30f
-                    val ew = pw * 0.60f
-                    val eh = ph * 0.24f
+                    val ex = px + pw * 0.19f
+                    val ey = y + ph * 0.28f
+                    val ew = pw * 0.62f
+                    val eh = ph * 0.26f
                     drawRoundRect(
-                        color = Color(0x4DFFFFFF),
+                        color = Color(0x47FFFFFF),
                         topLeft = Offset(ex, ey), size = Size(ew, eh),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(6f, 6f)
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(8f, 8f)
                     )
                     val flap = Path().apply {
                         moveTo(ex, ey)
-                        lineTo(ex + ew / 2f, ey + eh * 0.62f)
+                        lineTo(ex + ew / 2f, ey + eh * 0.64f)
                         lineTo(ex + ew, ey)
                     }
-                    drawPath(flap, Color(0x66FFFFFF), style = Stroke(width = 6f))
+                    drawPath(flap, Color(0x7AFFFFFF), style = Stroke(width = 7f))
                 }
                 rotate(-28f, pivot = Offset(px + pw / 2f, y + ph / 2f)) {
                     drawRoundRect(
                         brush = Brush.verticalGradient(
-                            listOf(Color(0x5CFFFFFF), Color(0x00FFFFFF))
+                            listOf(Color(0x66FFFFFF), Color(0x00FFFFFF))
                         ),
-                        topLeft = Offset(px + pw * 0.14f, y - ph * 0.05f),
-                        size = Size(pw * 0.20f, ph * 1.10f),
+                        topLeft = Offset(px + pw * 0.15f, y - ph * 0.06f),
+                        size = Size(pw * 0.22f, ph * 1.12f),
                         cornerRadius = androidx.compose.ui.geometry.CornerRadius(10f, 10f)
                     )
                 }
                 drawRoundRect(
                     color = Color(0xFF0C1A48),
-                    topLeft = Offset(px + pw * 0.33f, y + ph * 0.055f),
-                    size = Size(pw * 0.34f, ph * 0.030f),
+                    topLeft = Offset(px + pw * 0.33f, y + ph * 0.05f),
+                    size = Size(pw * 0.34f, ph * 0.032f),
                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(8f, 8f)
                 )
             }
         }
-        phone(w * 0.10f, 14f, envelope = true)
-        phone(w * 0.75f, -14f, envelope = false)
+        phone(w * 0.055f, 15f, envelope = true)
+        phone(w * 0.772f, -15f, envelope = false)
 
-        // The white ribbon running from one phone to the other.
+        // The white ribbon from one phone to the other.
         val trail = Path().apply {
-            moveTo(w * 0.24f, h * 0.60f)
-            cubicTo(w * 0.34f, h * 0.36f, w * 0.62f, h * 0.40f, w * 0.78f, h * 0.52f)
+            moveTo(w * 0.265f, h * 0.615f)
+            cubicTo(w * 0.36f, h * 0.40f, w * 0.60f, h * 0.40f, w * 0.755f, h * 0.50f)
         }
-        drawPath(trail, Color(0x33FFFFFF), style = Stroke(width = 46f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-        drawPath(trail, Color(0x66FFFFFF), style = Stroke(width = 26f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-        drawPath(trail, Color(0xF2FFFFFF), style = Stroke(width = 11f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        drawPath(trail, Color(0x2EFFFFFF), style = Stroke(width = 62f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        drawPath(trail, Color(0x5CFFFFFF), style = Stroke(width = 34f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        drawPath(trail, Color(0xF2FFFFFF), style = Stroke(width = 13f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
 
         // The folded paper plane, nose to the right.
-        val px = w * 0.455f
-        val py = h * 0.42f
-        val s = w * 0.115f
+        val px = w * 0.425f
+        val py = h * 0.40f
+        val s = w * 0.150f
         drawOval(
-            color = Color(0x221B3F9E),
-            topLeft = Offset(px + s * 0.05f, py + s * 0.80f),
-            size = Size(s * 1.15f, s * 0.20f)
+            color = Color(0x1F1B3F9E),
+            topLeft = Offset(px + s * 0.02f, py + s * 0.86f),
+            size = Size(s * 1.02f, s * 0.18f)
         )
         val upper = Path().apply {
             moveTo(px, py)
-            lineTo(px + s, py + s * 0.30f)
-            lineTo(px + s * 0.44f, py + s * 0.50f)
+            lineTo(px + s * 1.00f, py + s * 0.34f)
+            lineTo(px + s * 0.47f, py + s * 0.53f)
             close()
         }
-        drawPath(upper, Brush.linearGradient(listOf(Color(0xFF5AAEFF), Color(0xFF2E8BFF)), start = Offset(px, py), end = Offset(px + s, py + s * 0.5f)))
+        drawPath(
+            upper,
+            Brush.linearGradient(
+                listOf(Color(0xFF7FC2FF), Color(0xFF2E8BFF)),
+                start = Offset(px, py), end = Offset(px + s, py + s * 0.5f)
+            )
+        )
         val lower = Path().apply {
-            moveTo(px, py)
-            lineTo(px + s * 0.44f, py + s * 0.50f)
-            lineTo(px + s * 0.20f, py + s * 0.86f)
+            moveTo(px + s * 0.03f, py + s * 0.05f)
+            lineTo(px + s * 0.47f, py + s * 0.53f)
+            lineTo(px + s * 0.27f, py + s * 0.93f)
             close()
         }
-        drawPath(lower, Brush.linearGradient(listOf(Color(0xFF2C7BF2), Color(0xFF1657CE)), start = Offset(px, py), end = Offset(px + s * 0.4f, py + s * 0.8f)))
-        val crease = Path().apply {
-            moveTo(px, py)
-            lineTo(px + s * 0.44f, py + s * 0.50f)
-        }
-        drawPath(crease, Color(0x66FFFFFF), style = Stroke(width = 3f))
+        drawPath(
+            lower,
+            Brush.linearGradient(
+                listOf(Color(0xFF2C7BF2), Color(0xFF1657CE)),
+                start = Offset(px, py), end = Offset(px + s * 0.5f, py + s * 0.9f)
+            )
+        )
+        drawPath(
+            Path().apply {
+                moveTo(px + s * 0.03f, py + s * 0.05f)
+                lineTo(px + s * 0.47f, py + s * 0.53f)
+            },
+            Color(0x66FFFFFF), style = Stroke(width = 3f)
+        )
 
-        fun tile(x: Float, y: Float, side: Float, glyph: androidx.compose.ui.graphics.drawscope.DrawScope.(Float, Float, Float) -> Unit) {
+        fun tile(
+            x: Float, y: Float, side: Float,
+            glyph: androidx.compose.ui.graphics.drawscope.DrawScope.(Float, Float, Float) -> Unit
+        ) {
             drawRoundRect(
                 color = Color(0x1F1B2B6B),
-                topLeft = Offset(x + side * 0.04f, y + side * 0.10f),
+                topLeft = Offset(x + side * 0.03f, y + side * 0.09f),
                 size = Size(side, side),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(side * 0.28f, side * 0.28f)
             )
@@ -360,9 +377,8 @@ private fun HomeHero() {
             glyph(x, y, side)
         }
 
-        val ts = w * 0.082f
         // green picture
-        tile(w * 0.305f, h * 0.11f, ts) { gx, gy, gs ->
+        tile(w * 0.300f, h * 0.095f, w * 0.086f) { gx, gy, gs ->
             drawRoundRect(
                 brush = Brush.linearGradient(listOf(Color(0xFF43C08A), Color(0xFF1E9E6B))),
                 topLeft = Offset(gx + gs * 0.24f, gy + gs * 0.26f),
@@ -370,32 +386,36 @@ private fun HomeHero() {
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(gs * 0.10f, gs * 0.10f)
             )
             drawCircle(Color.White, radius = gs * 0.055f, center = Offset(gx + gs * 0.62f, gy + gs * 0.38f))
-            val mount = Path().apply {
-                moveTo(gx + gs * 0.28f, gy + gs * 0.66f)
-                lineTo(gx + gs * 0.42f, gy + gs * 0.46f)
-                lineTo(gx + gs * 0.56f, gy + gs * 0.66f)
-                close()
-            }
-            drawPath(mount, Color.White)
-        }
-        // red play
-        tile(w * 0.500f, h * 0.055f, ts * 1.06f) { gx, gy, gs ->
-            drawRoundRect(
-                brush = Brush.linearGradient(listOf(Color(0xFFF0605A), Color(0xFFD93A36))),
-                topLeft = Offset(gx + gs * 0.24f, gy + gs * 0.24f),
-                size = Size(gs * 0.52f, gs * 0.52f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(gs * 0.12f, gs * 0.12f)
+            drawPath(
+                Path().apply {
+                    moveTo(gx + gs * 0.28f, gy + gs * 0.66f)
+                    lineTo(gx + gs * 0.42f, gy + gs * 0.46f)
+                    lineTo(gx + gs * 0.56f, gy + gs * 0.66f)
+                    close()
+                },
+                Color.White
             )
-            val play = Path().apply {
-                moveTo(gx + gs * 0.44f, gy + gs * 0.36f)
-                lineTo(gx + gs * 0.62f, gy + gs * 0.50f)
-                lineTo(gx + gs * 0.44f, gy + gs * 0.64f)
-                close()
-            }
-            drawPath(play, Color.White)
+        }
+        // purple play
+        tile(w * 0.487f, h * 0.035f, w * 0.092f) { gx, gy, gs ->
+            drawRoundRect(
+                brush = Brush.linearGradient(listOf(Color(0xFFA46BF7), Color(0xFF7C3FE0))),
+                topLeft = Offset(gx + gs * 0.23f, gy + gs * 0.23f),
+                size = Size(gs * 0.54f, gs * 0.54f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(gs * 0.13f, gs * 0.13f)
+            )
+            drawPath(
+                Path().apply {
+                    moveTo(gx + gs * 0.44f, gy + gs * 0.35f)
+                    lineTo(gx + gs * 0.63f, gy + gs * 0.50f)
+                    lineTo(gx + gs * 0.44f, gy + gs * 0.65f)
+                    close()
+                },
+                Color.White
+            )
         }
         // purple music note
-        tile(w * 0.660f, h * 0.145f, ts * 0.94f) { gx, gy, gs ->
+        tile(w * 0.645f, h * 0.100f, w * 0.080f) { gx, gy, gs ->
             drawRoundRect(
                 brush = Brush.linearGradient(listOf(Color(0xFF9A6BF5), Color(0xFF7A45E0))),
                 topLeft = Offset(gx + gs * 0.25f, gy + gs * 0.25f),
@@ -406,8 +426,8 @@ private fun HomeHero() {
             drawRect(Color.White, topLeft = Offset(gx + gs * 0.465f, gy + gs * 0.38f), size = Size(gs * 0.035f, gs * 0.25f))
             drawRect(Color.White, topLeft = Offset(gx + gs * 0.465f, gy + gs * 0.38f), size = Size(gs * 0.11f, gs * 0.03f))
         }
-        // blue document
-        tile(w * 0.700f, h * 0.505f, ts * 0.90f) { gx, gy, gs ->
+        // blue document, sitting on the right phone like his paper
+        tile(w * 0.695f, h * 0.520f, w * 0.080f) { gx, gy, gs ->
             drawRoundRect(
                 brush = Brush.linearGradient(listOf(Color(0xFF6AA8FF), Color(0xFF2C6BE8))),
                 topLeft = Offset(gx + gs * 0.27f, gy + gs * 0.22f),

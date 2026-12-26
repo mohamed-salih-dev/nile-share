@@ -37,7 +37,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.painter.Painter
@@ -431,7 +436,7 @@ fun WaveBackdrop(modifier: Modifier = Modifier) {
 }
 
 
-/** His bottom bar: the wave, then a white pill with three tabs. */
+/** His bottom bar: the wave, then a white pill with a raised centre tab. */
 @Composable
 fun AppBottomBar(
     homeActive: Boolean,
@@ -439,50 +444,119 @@ fun AppBottomBar(
     onHome: () -> Unit,
     onAbout: () -> Unit
 ) {
-    val p = LocalPalette.current
     Box(Modifier.fillMaxWidth()) {
         WaveBackdrop(Modifier.align(Alignment.BottomCenter))
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp)
-                .clip(RoundedCornerShape(28.dp))
-                .background(p.navBg)
-                .padding(vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            BarTab("⚙", "الإعدادات", false, onSettings)
-            BarTab("⌂", "الرئيسية", homeActive, onHome)
-            BarTab("ⓘ", "حول التطبيق", false, onAbout)
+        Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(76.dp)) {
+                val w = size.width
+                val h = size.height
+                val cy = h * 0.62f
+                drawRoundRect(
+                    color = Color(0xFFFFFFFF),
+                    topLeft = Offset(0f, cy - h * 0.34f),
+                    size = Size(w, h * 0.68f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(h * 0.34f, h * 0.34f)
+                )
+                drawCircle(
+                    color = Color(0xFFFFFFFF),
+                    radius = h * 0.38f,
+                    center = Offset(w / 2f, cy - h * 0.20f)
+                )
+            }
+            Row(
+                Modifier.fillMaxWidth().height(76.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                BarTab(1, "الإعدادات", false, onSettings)
+                BarTab(2, "الرئيسية", homeActive, onHome)
+                BarTab(3, "حول التطبيق", false, onAbout)
+            }
         }
     }
 }
 
 @Composable
-private fun BarTab(icon: String, label: String, active: Boolean, onClick: () -> Unit) {
-    val p = LocalPalette.current
+private fun BarTab(kind: Int, label: String, active: Boolean, onClick: () -> Unit) {
+    val tint = if (active) Color(0xFF2F5BE8) else Color(0xFF1B2A5E)
     Column(
         Modifier
             .clip(RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 6.dp),
+            .padding(horizontal = 14.dp)
+            .padding(bottom = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
-            Modifier
-                .size(34.dp)
-                .clip(CircleShape)
-                .background(if (active) p.accent.copy(alpha = 0.14f) else Color.Transparent),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(icon, color = if (active) p.accent else p.textDim, fontSize = 16.sp)
+        Canvas(Modifier.size(26.dp)) {
+            val w = size.width
+            when (kind) {
+                1 -> {
+                    // gear: a ring with eight teeth
+                    val ring = androidx.compose.ui.geometry.CornerRadius(w * 0.16f, w * 0.16f)
+                    for (i in 0 until 8) {
+                        rotate(i * 45f, pivot = Offset(w / 2f, w / 2f)) {
+                            drawRoundRect(
+                                color = tint,
+                                topLeft = Offset(w * 0.43f, w * 0.03f),
+                                size = Size(w * 0.14f, w * 0.16f),
+                                cornerRadius = ring
+                            )
+                        }
+                    }
+                    drawCircle(
+                        color = tint,
+                        radius = w * 0.27f,
+                        center = Offset(w / 2f, w / 2f),
+                        style = Stroke(width = w * 0.15f)
+                    )
+                }
+                2 -> {
+                    drawPath(
+                        Path().apply {
+                            moveTo(w * 0.5f, w * 0.08f)
+                            lineTo(w * 0.94f, w * 0.46f)
+                            lineTo(w * 0.80f, w * 0.46f)
+                            lineTo(w * 0.80f, w * 0.92f)
+                            lineTo(w * 0.20f, w * 0.92f)
+                            lineTo(w * 0.20f, w * 0.46f)
+                            lineTo(w * 0.06f, w * 0.46f)
+                            close()
+                        },
+                        tint
+                    )
+                }
+                else -> {
+                    drawCircle(
+                        color = tint,
+                        radius = w * 0.44f,
+                        center = Offset(w / 2f, w / 2f),
+                        style = Stroke(width = w * 0.10f)
+                    )
+                    drawCircle(color = tint, radius = w * 0.055f, center = Offset(w / 2f, w * 0.32f))
+                    drawRoundRect(
+                        color = tint,
+                        topLeft = Offset(w * 0.45f, w * 0.44f),
+                        size = Size(w * 0.10f, w * 0.30f),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.05f, w * 0.05f)
+                    )
+                }
+            }
         }
         Text(
             label,
-            color = if (active) p.accent else p.textDim,
+            color = tint,
             fontSize = 11.sp,
-            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
         )
+        if (active) {
+            Spacer(Modifier.height(3.dp))
+            Box(
+                Modifier
+                    .width(34.dp)
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(Color(0xFF2F5BE8))
+            )
+        }
     }
 }
