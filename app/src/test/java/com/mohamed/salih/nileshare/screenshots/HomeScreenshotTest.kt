@@ -2,6 +2,10 @@ package com.mohamed.salih.nileshare.screenshots
 
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import com.mohamed.salih.nileshare.ui.HomeContent
 import org.junit.Rule
 import org.junit.Test
@@ -23,12 +27,8 @@ class HomeScreenshotTest {
     fun home() {
         paparazzi.snapshot {
             com.mohamed.salih.nileshare.ui.Backdrop {
-                androidx.compose.foundation.layout.Column(
-                    androidx.compose.ui.Modifier.fillMaxSize()
-                ) {
-                    androidx.compose.foundation.layout.Box(
-                        androidx.compose.ui.Modifier.weight(1f)
-                    ) { HomeContent(onOpen = { }, onMenu = { }, onBell = { }) }
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f)) { HomeContent(onOpen = { }, onMenu = { }, onBell = { }) }
                     com.mohamed.salih.nileshare.ui.AppBottomBar(
                         homeActive = true, onSettings = { }, onHome = { }, onAbout = { }
                     )
