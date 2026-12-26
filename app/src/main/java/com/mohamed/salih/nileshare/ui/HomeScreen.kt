@@ -85,16 +85,21 @@ fun HomePreview(
     CompositionLocalProvider(LocalPalette provides DarkPalette) {
         NileShareTheme(themeMode = 2) {
             Backdrop {
-                HomeBody(
-                    device = device,
-                    name = name,
-                    points = points,
-                    onOpen = {},
-                    onMenu = {},
-                    onBell = {},
-                    onSettings = {},
-                    showAd = false
-                )
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f)) {
+                        HomeBody(
+                            device = device,
+                            name = name,
+                            points = points,
+                            onOpen = {},
+                            onMenu = {},
+                            onBell = {},
+                            onSettings = {},
+                            showAd = false
+                        )
+                    }
+                    AppTabBar(selected = 0, onSelect = {})
+                }
             }
         }
     }
@@ -175,6 +180,7 @@ private fun Header(onMenu: () -> Unit, onBell: () -> Unit) {
             Text(
                 stringResource(R.string.tagline),
                 style = MaterialTheme.typography.labelSmall,
+                fontSize = 10.sp,
                 color = p.textDim,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -283,7 +289,7 @@ private fun WelcomeCard(
             Spacer(Modifier.height(4.dp))
             PointsChip(points)
         }
-        Text("‹", color = p.textDim, fontSize = 22.sp)
+        Text("›", color = p.textDim, fontSize = 24.sp)
     }
 }
 
@@ -361,113 +367,108 @@ private fun SendHero(onClick: () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()
-            .height(292.dp),
+            .height(296.dp),
         contentAlignment = Alignment.Center
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-            val c = Offset(w / 2f, h * 0.52f)
-            val r = minOf(w * 0.30f, h * 0.42f)
+            val c = Offset(w / 2f, h * 0.50f)
+            val r = minOf(w * 0.315f, h * 0.40f)
 
-            // The green and purple light streaks crossing behind the circle.
-            val green = Path().apply {
-                moveTo(-w * 0.1f, h * 0.86f)
-                cubicTo(w * 0.25f, h * 0.62f, w * 0.55f, h * 0.96f, w * 1.1f, h * 0.62f)
+            // Green and violet light streaks crossing behind the circle.
+            fun streak(path: Path, colors: List<Color>, width: Float) {
+                listOf(2.6f to 0.22f, 1.7f to 0.45f, 1f to 0.95f).forEach { (scale, alpha) ->
+                    drawPath(
+                        path,
+                        Brush.horizontalGradient(colors.map { it.copy(alpha = it.alpha * alpha) }),
+                        style = Stroke(width = width * scale, cap = StrokeCap.Round)
+                    )
+                }
             }
-            drawPath(
-                green,
-                Brush.horizontalGradient(
-                    listOf(Color(0x0022C55E), Color(0xCC22C55E), Color(0x33A3E635), Color(0x0022C55E))
-                ),
-                style = Stroke(width = h * 0.075f, cap = StrokeCap.Round)
+            streak(
+                Path().apply {
+                    moveTo(-w * 0.05f, h * 0.80f)
+                    cubicTo(w * 0.28f, h * 0.50f, w * 0.58f, h * 0.88f, w * 1.05f, h * 0.52f)
+                },
+                listOf(Color.Transparent, Color(0xFF22C55E), Color(0xFFA3E635), Color.Transparent),
+                h * 0.045f
             )
-            val violet = Path().apply {
-                moveTo(-w * 0.1f, h * 0.62f)
-                cubicTo(w * 0.30f, h * 0.40f, w * 0.62f, h * 0.74f, w * 1.1f, h * 0.44f)
+            streak(
+                Path().apply {
+                    moveTo(-w * 0.05f, h * 0.56f)
+                    cubicTo(w * 0.30f, h * 0.30f, w * 0.64f, h * 0.66f, w * 1.05f, h * 0.34f)
+                },
+                listOf(Color.Transparent, Color(0xFF8B5CF6), Color(0xFFD946EF), Color.Transparent),
+                h * 0.032f
+            )
+
+            // Glow rings, then the bright band.
+            listOf(1.34f to 0.06f, 1.24f to 0.10f, 1.16f to 0.16f).forEach { (k, a) ->
+                drawCircle(Color(0xFF3B82F6).copy(alpha = a), radius = r * k, center = c, style = Stroke(width = r * 0.14f))
             }
-            drawPath(
-                violet,
-                Brush.horizontalGradient(
-                    listOf(Color(0x008B5CF6), Color(0xAA8B5CF6), Color(0x33D946EF), Color(0x008B5CF6))
-                ),
-                style = Stroke(width = h * 0.055f, cap = StrokeCap.Round)
-            )
+            drawCircle(Color(0x553B82F6), radius = r * 1.12f, center = c, style = Stroke(width = 16f))
+            drawCircle(Color(0xCC4FC3FF), radius = r * 1.05f, center = c, style = Stroke(width = 8f))
 
-            // Glow, then the ring, then the disc.
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(Color(0x663B82F6), Color(0x221D4ED8), Color.Transparent),
-                    center = c,
-                    radius = r * 1.55f
-                ),
-                radius = r * 1.55f,
-                center = c
-            )
-            drawCircle(Color(0x553B82F6), radius = r * 1.20f, center = c, style = Stroke(width = 10f))
-            drawCircle(Color(0x884FC3FF), radius = r * 1.08f, center = c, style = Stroke(width = 7f))
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(Color(0xFF1E5BD6), Color(0xFF0B2A6B), Color(0xFF061733)),
-                    center = Offset(c.x, c.y - r * 0.3f),
-                    radius = r * 1.25f
-                ),
-                radius = r,
-                center = c
-            )
-            drawCircle(Color(0xAA7DD3FC), radius = r, center = c, style = Stroke(width = 4f))
-
-            // The two smaller planes either side.
+            // The two smaller planes, tilted, either side of the circle.
             drawPaperPlane(
-                center = Offset(c.x - r * 1.30f, c.y - r * 0.55f),
-                size = r * 0.52f,
-                tilt = -14f,
-                body = Color(0xFF7CC4FF),
+                center = Offset(c.x - r * 1.16f, c.y - r * 0.62f),
+                size = r * 0.40f,
+                tilt = -18f,
+                body = Color(0xFF93C5FD),
                 fold = Color(0xFF3B82F6)
             )
             drawPaperPlane(
-                center = Offset(c.x + r * 1.32f, c.y - r * 0.42f),
-                size = r * 0.46f,
-                tilt = 12f,
-                body = Color(0xFF60A5FA),
+                center = Offset(c.x + r * 1.18f, c.y - r * 0.48f),
+                size = r * 0.36f,
+                tilt = 16f,
+                body = Color(0xFF7DD3FC),
                 fold = Color(0xFF2563EB)
             )
-            // The main plane, white, inside the circle.
-            drawPaperPlane(
-                center = Offset(c.x, c.y - r * 0.22f),
-                size = r * 0.72f,
-                tilt = 0f,
-                body = Color.White,
-                fold = Color(0xFFDBEAFE)
-            )
         }
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Spacer(Modifier.height(150.dp))
-            Text(
-                stringResource(R.string.send_files),
-                color = Color.White,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                "شارك بسرعة وأمان",
-                color = Color(0xFFBFDBFE),
-                style = MaterialTheme.typography.labelSmall
-            )
-        }
-        // The tappable disc sits over the drawing.
         Box(
             Modifier
-                .size(224.dp)
+                .size(228.dp)
                 .clip(CircleShape)
+                .background(
+                    Brush.radialGradient(
+                        listOf(Color(0xFF2F6BEA), Color(0xFF12337F), Color(0xFF081C43)),
+                        center = Offset(220f, 120f),
+                        radius = 460f
+                    )
+                )
+                .border(3.dp, Color(0xCC7DD3FC), CircleShape)
                 .clickable(onClick = onClick)
-        )
+        ) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(top = 30.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Canvas(Modifier.size(width = 132.dp, height = 96.dp)) {
+                    drawPaperPlane(
+                        center = Offset(size.width / 2f, size.height / 2f),
+                        size = size.width * 0.80f,
+                        tilt = -6f,
+                        body = Color.White,
+                        fold = Color(0xFFDBEAFE)
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    stringResource(R.string.send_files),
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "شارك بسرعة وأمان",
+                    color = Color(0xFFBFDBFE),
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+        }
     }
 }
 
