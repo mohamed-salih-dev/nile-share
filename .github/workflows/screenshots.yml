@@ -28,6 +28,13 @@ jobs:
           p = 'app/build.gradle.kts'
           s = open(p, encoding='utf-8').read()
           s = s.replace('plugins {', 'plugins {\n    id("app.cash.paparazzi") version "2.0.0-alpha06"', 1)
+          # The renderer ships a newer Kotlin stdlib than the app is built with;
+          # let this copy's compiler read it rather than change the app's Kotlin.
+          s += """
+          tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+              compilerOptions.freeCompilerArgs.add("-Xskip-metadata-version-check")
+          }
+          """
           open(p, 'w', encoding='utf-8').write(s)
           print(open(p, encoding='utf-8').read()[:200])
           EOF
