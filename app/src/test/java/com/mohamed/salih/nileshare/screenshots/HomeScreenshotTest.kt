@@ -22,7 +22,18 @@ class HomeScreenshotTest {
     @Test
     fun home() {
         paparazzi.snapshot {
-            HomeContent(onOpen = { }, onMenu = { }, onBell = { })
+            com.mohamed.salih.nileshare.ui.Backdrop {
+                androidx.compose.foundation.layout.Column(
+                    androidx.compose.ui.Modifier.fillMaxSize()
+                ) {
+                    androidx.compose.foundation.layout.Box(
+                        androidx.compose.ui.Modifier.weight(1f)
+                    ) { HomeContent(onOpen = { }, onMenu = { }, onBell = { }) }
+                    com.mohamed.salih.nileshare.ui.AppBottomBar(
+                        homeActive = true, onSettings = { }, onHome = { }, onAbout = { }
+                    )
+                }
+            }
         }
     }
 }

@@ -139,25 +139,12 @@ fun AppRoot(
                         if (route.isEmpty()) {
                             Column {
                                 if (showBanner) AdBanner()
-                                // His mockup's bar: the wave runs behind a white
-                                // pill, three tabs, the active one filled blue.
-                                Box(Modifier.fillMaxWidth()) {
-                                    WaveBackdrop(Modifier.align(Alignment.BottomCenter))
-                                    Row(
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 10.dp)
-                                            .clip(RoundedCornerShape(28.dp))
-                                            .background(palette.navBg)
-                                            .padding(vertical = 6.dp),
-                                        horizontalArrangement = Arrangement.SpaceEvenly,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        BottomTab("⚙", stringResource(R.string.tab_settings), false) { route = "settings" }
-                                        BottomTab("⌂", stringResource(R.string.nav_home), tab == 0) { tab = 0; route = "" }
-                                        BottomTab("ⓘ", "حول التطبيق", false) { route = "about" }
-                                    }
-                                }
+                                AppBottomBar(
+                                    homeActive = tab == 0,
+                                    onSettings = { route = "settings" },
+                                    onHome = { tab = 0; route = "" },
+                                    onAbout = { route = "about" }
+                                )
                             }
                         }
                     }

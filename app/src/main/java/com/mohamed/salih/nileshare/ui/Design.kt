@@ -429,3 +429,60 @@ fun WaveBackdrop(modifier: Modifier = Modifier) {
         wave(0.58f, MockWave.copy(alpha = 0.72f))
     }
 }
+
+
+/** His bottom bar: the wave, then a white pill with three tabs. */
+@Composable
+fun AppBottomBar(
+    homeActive: Boolean,
+    onSettings: () -> Unit,
+    onHome: () -> Unit,
+    onAbout: () -> Unit
+) {
+    val p = LocalPalette.current
+    Box(Modifier.fillMaxWidth()) {
+        WaveBackdrop(Modifier.align(Alignment.BottomCenter))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(p.navBg)
+                .padding(vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BarTab("⚙", "الإعدادات", false, onSettings)
+            BarTab("⌂", "الرئيسية", homeActive, onHome)
+            BarTab("ⓘ", "حول التطبيق", false, onAbout)
+        }
+    }
+}
+
+@Composable
+private fun BarTab(icon: String, label: String, active: Boolean, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Column(
+        Modifier
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(if (active) p.accent.copy(alpha = 0.14f) else Color.Transparent),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(icon, color = if (active) p.accent else p.textDim, fontSize = 16.sp)
+        }
+        Text(
+            label,
+            color = if (active) p.accent else p.textDim,
+            fontSize = 11.sp,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
+        )
+    }
+}
