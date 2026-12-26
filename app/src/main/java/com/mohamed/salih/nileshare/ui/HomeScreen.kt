@@ -128,7 +128,7 @@ fun HomeContent(
             textAlign = TextAlign.Center
         )
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -171,9 +171,9 @@ fun HomeContent(
             Text("›", color = MockMuted, fontSize = 20.sp)
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             ShieldBadge()
@@ -218,7 +218,7 @@ private fun BellGlyph() {
 
 @Composable
 private fun HomeHero() {
-    Canvas(Modifier.fillMaxWidth().height(218.dp)) {
+    Canvas(Modifier.fillMaxWidth().height(202.dp)) {
         val w = size.width
         val h = size.height
         val cx = w / 2f

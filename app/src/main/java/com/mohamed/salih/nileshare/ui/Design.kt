@@ -417,7 +417,7 @@ fun CircleCategory(
 /** The two-tone wave his mockup puts behind the bottom bar. */
 @Composable
 fun WaveBackdrop(modifier: Modifier = Modifier) {
-    Canvas(modifier.fillMaxWidth().height(152.dp)) {
+    Canvas(modifier.fillMaxWidth().height(142.dp)) {
         val w = size.width
         val h = size.height
         fun wave(top: Float, colour: Color) {
