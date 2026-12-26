@@ -80,6 +80,9 @@ class Link private constructor(
         /** Well under the 64 KB one UTF frame can carry. */
         const val CHAT_LIMIT = 30_000
 
+        /** Bumped when the wire changes; an older peer is told to update. */
+        const val PROTOCOL = 2
+
         fun host(port: Int, timeoutMs: Int = 120_000): Link {
             ServerSocket().use { server ->
                 server.reuseAddress = true
@@ -127,19 +130,40 @@ class Link private constructor(
     }
 
     fun sendHello(name: String, instanceId: String) {
-        output.writeUTF("HELLO")
+        output.writeUTF("HELLO2")
         output.writeUTF(name)
         output.writeUTF(instanceId)
+        output.writeInt(PROTOCOL)
         output.flush()
     }
 
+    /** The protocol the other phone speaks; 1 means a build from before today. */
+    @Volatile var peerProtocol = 0
+        private set
+
+    private var peerId = ""
+
     fun readHello(): String {
-        expect("HELLO")
-        return input.readUTF()
+        val tag = input.readUTF()
+        return when (tag) {
+            "HELLO2" -> {
+                val name = input.readUTF()
+                peerId = input.readUTF()
+                peerProtocol = input.readInt()
+                name
+            }
+            // A build from before the resume frame: it still shakes hands, but
+            // it cannot carry the new frames, so the caller says so plainly.
+            "HELLO" -> {
+                peerProtocol = 1
+                input.readUTF()
+            }
+            else -> throw IllegalStateException("unexpected hello")
+        }
     }
 
     /** The random id the other phone sent with its hello, used to spot ourselves. */
-    fun readHelloId(): String = input.readUTF()
+    fun readHelloId(): String = peerId
 
     /**
      * Carries the sender's own addresses and listening port with the file list,

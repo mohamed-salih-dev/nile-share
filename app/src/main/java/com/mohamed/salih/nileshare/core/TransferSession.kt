@@ -900,6 +900,14 @@ class TransferSession(private val ctx: Context) {
                     l.close()
                     return@Thread
                 }
+                if (l.peerProtocol < Link.PROTOCOL) {
+                    // A version mismatch is not a network problem, and must not
+                    // look like one.
+                    l.close()
+                    error = "التطبيق على الجهاز التاني قديم — حدّث زاهري شير على الجهازين لنفس النسخة وجرّب تاني"
+                    phase = "error"
+                    return@Thread
+                }
                 socket.soTimeout = 0
                 link = l
                 socket.inetAddress?.hostAddress?.let { if (it.isNotBlank()) lastPeerAddr = it }
@@ -1278,6 +1286,12 @@ class TransferSession(private val ctx: Context) {
                 return
             }
             socket.soTimeout = 0
+            if (conn.peerProtocol < Link.PROTOCOL) {
+                conn.close()
+                error = "التطبيق على الجهاز التاني قديم — حدّث زاهري شير على الجهازين لنفس النسخة وجرّب تاني"
+                phase = "error"
+                return
+            }
             val command = conn.readCommand()
             if (command != "PULL" && command != "ACCEPT") {
                 conn.close()
@@ -1455,6 +1469,11 @@ class TransferSession(private val ctx: Context) {
                     if (id == instanceId) {
                         conn.close()
                         failures.add("نفس الجهاز")
+                    } else if (conn.peerProtocol < Link.PROTOCOL) {
+                        conn.close()
+                        error = "التطبيق على الجهاز التاني قديم — حدّث زاهري شير على الجهازين لنفس النسخة وجرّب تاني"
+                        phase = "error"
+                        won.set(true)
                     } else if (won.compareAndSet(false, true)) {
                         s.soTimeout = 0
                         conn.sendPull()

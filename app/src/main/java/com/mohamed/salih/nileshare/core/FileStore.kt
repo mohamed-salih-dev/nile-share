@@ -59,7 +59,11 @@ class FileStore(ctx: Context) {
     }
 
     fun list(direction: String = "in"): List<StoredFile> =
-        dirFor(direction).listFiles()?.filter { it.isFile }?.map { describe(it, direction) }
+        dirFor(direction).listFiles()
+            // A file still arriving is not a file he has: it is a .part until it
+            // is whole, and it never shows in the list or in any count.
+            ?.filter { it.isFile && !it.name.endsWith(".part") }
+            ?.map { describe(it, direction) }
             ?.sortedByDescending { it.time } ?: emptyList()
 
     fun delete(entry: StoredFile): Boolean = entry.file.delete()

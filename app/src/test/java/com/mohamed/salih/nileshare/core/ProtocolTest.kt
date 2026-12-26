@@ -29,6 +29,14 @@ class ProtocolTest {
     }
 
     @Test
+    fun helloCarriesTheProtocolVersion() {
+        val (a, b) = pair()
+        a.sendHello("MI 10", "session-1")
+        assertEquals("MI 10", b.readHello())
+        assertEquals(Link.PROTOCOL, b.peerProtocol)
+    }
+
+    @Test
     fun offerCarriesAddressesPortAndFiles() {
         val (a, b) = pair()
         val files = listOf(Offer("Lite.apk", 3_600_000), Offer("صورة.jpg", 128_000))
