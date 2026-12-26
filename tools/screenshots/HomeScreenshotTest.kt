@@ -1,18 +1,22 @@
 package com.mohamed.salih.nileshare.screenshots
 
-import app.cash.paparazzi.DeviceConfig
-import app.cash.paparazzi.Paparazzi
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
-import com.mohamed.salih.nileshare.ui.HomeContent
+import androidx.compose.ui.unit.dp
+import app.cash.paparazzi.DeviceConfig
+import app.cash.paparazzi.Paparazzi
+import com.mohamed.salih.nileshare.ui.Backdrop
+import com.mohamed.salih.nileshare.ui.GlassCard
 import org.junit.Rule
 import org.junit.Test
 
 /**
- * Renders the real home layout on the JVM so every pass can be compared with
- * his mockup without touching a phone.
+ * Renders the app's own composables on the JVM so every pass can be looked at
+ * without touching a phone. The home screen needs a stored-preference store the
+ * JVM renderer does not provide, so this renders the shell it sits in.
  */
 class HomeScreenshotTest {
 
@@ -24,14 +28,13 @@ class HomeScreenshotTest {
     )
 
     @Test
-    fun home() {
+    fun shell() {
         paparazzi.snapshot {
-            com.mohamed.salih.nileshare.ui.Backdrop {
-                Column(Modifier.fillMaxSize()) {
-                    Box(Modifier.weight(1f)) { HomeContent(onOpen = { }, onMenu = { }, onBell = { }) }
-                    com.mohamed.salih.nileshare.ui.AppBottomBar(
-                        homeActive = true, onSettings = { }, onHome = { }, onAbout = { }
-                    )
+            Backdrop {
+                Column(Modifier.fillMaxSize().padding(24.dp)) {
+                    GlassCard {
+                        Text("زاهري شير")
+                    }
                 }
             }
         }

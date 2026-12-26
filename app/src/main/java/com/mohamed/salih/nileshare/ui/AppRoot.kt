@@ -2,17 +2,12 @@
 
 package com.mohamed.salih.nileshare.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Home
@@ -37,12 +32,8 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -66,9 +57,7 @@ fun AppRoot(
     onClearFolderError: () -> Unit
 ) {
     val ctx = LocalContext.current
-    // His new mockup is the light design, so that is the default now; the dark
-    // neon theme stays available from settings.
-    val palette = if (themeMode == 1) DarkPalette else LightPalette
+    val palette = if (themeMode == 1) LightPalette else DarkPalette
     var welcome by remember { mutableStateOf(!prefs.welcomeDone) }
     var tab by remember { mutableIntStateOf(0) }
     var route by remember { mutableStateOf("") }
@@ -87,7 +76,6 @@ fun AppRoot(
         "send-connect" -> stringResource(R.string.send_title)
         "receive" -> stringResource(R.string.tile_receive)
         "nearby" -> "الأجهزة القريبة"
-        "received" -> "ملفاتي المستلمة"
         "chat" -> stringResource(R.string.chat_title)
         "notif" -> stringResource(R.string.notif_title)
         "receive" -> stringResource(R.string.receive_title)
@@ -102,10 +90,7 @@ fun AppRoot(
         if (incoming.isNotEmpty()) route = "receive"
     }
 
-    CompositionLocalProvider(
-        LocalPalette provides palette,
-        androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr
-    ) {
+    CompositionLocalProvider(LocalPalette provides palette) {
         Backdrop {
             if (welcome) {
                 WelcomeScreen {
@@ -139,12 +124,22 @@ fun AppRoot(
                         if (route.isEmpty()) {
                             Column {
                                 if (showBanner) AdBanner()
-                                AppBottomBar(
-                                    homeActive = tab == 0,
-                                    onSettings = { route = "settings" },
-                                    onHome = { tab = 0; route = "" },
-                                    onAbout = { route = "about" }
-                                )
+                                NavigationBar(containerColor = palette.navBg) {
+                                    NavigationBarItem(
+                                        selected = tab == 0,
+                                        onClick = { tab = 0 },
+                                        icon = { Icon(Icons.Filled.Home, contentDescription = null) },
+                                        label = { Text(stringResource(R.string.nav_home)) },
+                                        colors = navColors(palette)
+                                    )
+                                    NavigationBarItem(
+                                        selected = tab == 1,
+                                        onClick = { tab = 1 },
+                                        icon = { Icon(painterResource(R.drawable.ic_folder), contentDescription = null) },
+                                        label = { Text(stringResource(R.string.nav_files)) },
+                                        colors = navColors(palette)
+                                    )
+                                }
                             }
                         }
                     }
@@ -177,7 +172,6 @@ fun AppRoot(
                                 onChat = { route = "chat" }
                             ) { route = "" }
                             route == "nearby" -> NearbyScreen(session, mode = "send", onChat = { route = "chat" }) { route = "" }
-                            route == "received" -> ReceivedScreen(prefs)
                             route == "chat" -> ChatScreen(session) { route = "" }
                             route == "notif" -> NotificationsScreen()
                             route == "receive" -> ReceiveScreen(prefs, incoming) {
@@ -247,34 +241,6 @@ fun AppRoot(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun BottomTab(icon: String, label: String, active: Boolean, onClick: () -> Unit) {
-    val p = LocalPalette.current
-    Column(
-        Modifier
-            .clip(RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(
-            Modifier
-                .size(34.dp)
-                .clip(CircleShape)
-                .background(if (active) p.accent.copy(alpha = 0.14f) else Color.Transparent),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(icon, color = if (active) p.accent else p.textDim, fontSize = 16.sp)
-        }
-        Text(
-            label,
-            color = if (active) p.accent else p.textDim,
-            fontSize = 11.sp,
-            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
-        )
     }
 }
 
