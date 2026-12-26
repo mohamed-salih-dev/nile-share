@@ -388,16 +388,16 @@ private fun SendHero(onClick: () -> Unit) {
             }
             streak(
                 Path().apply {
-                    moveTo(-w * 0.05f, h * 0.80f)
-                    cubicTo(w * 0.28f, h * 0.50f, w * 0.58f, h * 0.88f, w * 1.05f, h * 0.52f)
+                    moveTo(-w * 0.05f, h * 0.72f)
+                    cubicTo(w * 0.28f, h * 0.42f, w * 0.58f, h * 0.80f, w * 1.05f, h * 0.44f)
                 },
                 listOf(Color.Transparent, Color(0xFF22C55E), Color(0xFFA3E635), Color.Transparent),
                 h * 0.045f
             )
             streak(
                 Path().apply {
-                    moveTo(-w * 0.05f, h * 0.56f)
-                    cubicTo(w * 0.30f, h * 0.30f, w * 0.64f, h * 0.66f, w * 1.05f, h * 0.34f)
+                    moveTo(-w * 0.05f, h * 0.48f)
+                    cubicTo(w * 0.30f, h * 0.24f, w * 0.64f, h * 0.58f, w * 1.05f, h * 0.26f)
                 },
                 listOf(Color.Transparent, Color(0xFF8B5CF6), Color(0xFFD946EF), Color.Transparent),
                 h * 0.032f
@@ -413,21 +413,21 @@ private fun SendHero(onClick: () -> Unit) {
                 radius = r * 1.42f,
                 center = c
             )
-            drawCircle(Color(0x334FC3FF), radius = r * 1.12f, center = c, style = Stroke(width = r * 0.10f))
-            drawCircle(Color(0xAA4FC3FF), radius = r * 1.06f, center = c, style = Stroke(width = 12f))
-            drawCircle(Color(0xFF9BDCFF), radius = r * 1.015f, center = c, style = Stroke(width = 5f))
+            drawCircle(Color(0x2E4FC3FF), radius = r * 1.10f, center = c, style = Stroke(width = 26f))
+            drawCircle(Color(0x554FC3FF), radius = r * 1.05f, center = c, style = Stroke(width = 20f))
+            drawCircle(Color(0xE64FC3FF), radius = r * 1.03f, center = c, style = Stroke(width = 13f))
 
             // The two smaller planes, tilted, either side of the circle.
             drawPaperPlane(
-                center = Offset(c.x - r * 1.02f, c.y - r * 0.66f),
-                size = r * 0.34f,
+                center = Offset(c.x - r * 1.30f, c.y - r * 0.80f),
+                size = r * 0.30f,
                 tilt = -18f,
                 body = Color(0xFF93C5FD),
                 fold = Color(0xFF3B82F6)
             )
             drawPaperPlane(
-                center = Offset(c.x + r * 1.04f, c.y - r * 0.50f),
-                size = r * 0.30f,
+                center = Offset(c.x + r * 1.32f, c.y - r * 0.64f),
+                size = r * 0.26f,
                 tilt = 16f,
                 body = Color(0xFF7DD3FC),
                 fold = Color(0xFF2563EB)
@@ -459,7 +459,7 @@ private fun SendHero(onClick: () -> Unit) {
                         size = size.width * 0.74f,
                         tilt = -8f,
                         body = Color.White,
-                        fold = Color(0xFFE0ECFF)
+                        fold = Color(0xFFEDF4FF)
                     )
                 }
                 Spacer(Modifier.height(4.dp))
@@ -506,8 +506,8 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPaperPlane(
                 moveTo(center.x - size * 0.60f, center.y - size * 0.26f)
                 lineTo(center.x + size * 0.02f, center.y + size * 0.20f)
             },
-            Color(0x66000000),
-            style = Stroke(width = size * 0.02f)
+            Color(0x33000000),
+            style = Stroke(width = size * 0.012f)
         )
     }
 }
