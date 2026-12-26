@@ -38,6 +38,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
@@ -341,7 +343,7 @@ fun AppTabBar(selected: Int, onSelect: (Int) -> Unit, rewardsDot: Boolean = true
         verticalAlignment = Alignment.CenterVertically
     ) {
         TabItem(0, "الرئيسية", Icons.Filled.Home, selected == 0, false) { onSelect(0) }
-        TabItem(1, "المكافآت", Icons.Filled.Star, selected == 1, rewardsDot) { onSelect(1) }
+        TabItem(1, "المكافآت", null, selected == 1, rewardsDot) { onSelect(1) }
         TabItem(2, "بريميوم", null, selected == 2, false) { onSelect(2) }
         TabItem(3, "الإعدادات", Icons.Filled.Settings, selected == 3, false) { onSelect(3) }
     }
@@ -372,7 +374,30 @@ private fun androidx.compose.foundation.layout.RowScope.TabItem(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(contentAlignment = Alignment.TopEnd) {
-            if (icon == null) {
+            if (icon == null && index == 1) {
+                // A gift box for المكافآت.
+                Canvas(Modifier.size(22.dp)) {
+                    val w = size.width
+                    val h = size.height
+                    val tint = if (active) p.accent else p.textDim
+                    drawRoundRect(
+                        color = tint,
+                        topLeft = Offset(w * 0.12f, h * 0.42f),
+                        size = Size(w * 0.76f, h * 0.46f),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.06f, w * 0.06f)
+                    )
+                    drawRoundRect(
+                        color = tint,
+                        topLeft = Offset(w * 0.06f, h * 0.30f),
+                        size = Size(w * 0.88f, h * 0.14f),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.04f, w * 0.04f)
+                    )
+                    // the ribbon and the bow
+                    drawRect(Color.Black.copy(alpha = 0.35f), topLeft = Offset(w * 0.46f, h * 0.30f), size = Size(w * 0.08f, h * 0.58f))
+                    drawCircle(tint, radius = w * 0.09f, center = Offset(w * 0.40f, h * 0.22f))
+                    drawCircle(tint, radius = w * 0.09f, center = Offset(w * 0.60f, h * 0.22f))
+                }
+            } else if (icon == null) {
                 // A crown for بريميوم, drawn rather than borrowed from a set.
                 Canvas(Modifier.size(22.dp)) {
                     val w = size.width

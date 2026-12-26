@@ -30,6 +30,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -260,15 +261,21 @@ private fun WelcomeCard(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(26.dp))
             .background(
                 Brush.horizontalGradient(
                     listOf(Color(0xFF0B2A6B), Color(0xFF123C8F), Color(0xFF0B2A6B))
                 )
             )
-            .border(1.5.dp, p.accent.copy(alpha = 0.75f), RoundedCornerShape(24.dp))
+            .shadow(
+                elevation = 18.dp,
+                shape = RoundedCornerShape(26.dp),
+                ambientColor = Color(0x663B82F6),
+                spotColor = Color(0x884FC3FF)
+            )
+            .border(2.dp, Color(0xCC4FC3FF), RoundedCornerShape(26.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Avatar()
@@ -295,7 +302,7 @@ private fun WelcomeCard(
 
 @Composable
 private fun Avatar() {
-    Box(Modifier.size(58.dp), contentAlignment = Alignment.BottomEnd) {
+    Box(Modifier.size(72.dp), contentAlignment = Alignment.BottomEnd) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -308,12 +315,12 @@ private fun Avatar() {
                 painterResource(R.drawable.ic_person),
                 contentDescription = null,
                 tint = Color(0xFF0B2A6B),
-                modifier = Modifier.size(34.dp)
+                modifier = Modifier.size(42.dp)
             )
         }
         Box(
             Modifier
-                .size(20.dp)
+                .size(24.dp)
                 .clip(CircleShape)
                 .background(Color(0xFF16A34A))
                 .border(1.5.dp, Color(0xFF0B2A6B), CircleShape),
@@ -378,7 +385,7 @@ private fun SendHero(onClick: () -> Unit) {
 
             // Green and violet light streaks crossing behind the circle.
             fun streak(path: Path, colors: List<Color>, width: Float) {
-                listOf(2.6f to 0.22f, 1.7f to 0.45f, 1f to 0.95f).forEach { (scale, alpha) ->
+                listOf(3.4f to 0.20f, 2.2f to 0.45f, 1.35f to 0.75f, 1f to 1f).forEach { (scale, alpha) ->
                     drawPath(
                         path,
                         Brush.horizontalGradient(colors.map { it.copy(alpha = it.alpha * alpha) }),
@@ -392,7 +399,7 @@ private fun SendHero(onClick: () -> Unit) {
                     cubicTo(w * 0.28f, h * 0.42f, w * 0.58f, h * 0.80f, w * 1.05f, h * 0.44f)
                 },
                 listOf(Color.Transparent, Color(0xFF22C55E), Color(0xFFA3E635), Color.Transparent),
-                h * 0.045f
+                h * 0.060f
             )
             streak(
                 Path().apply {
@@ -400,22 +407,30 @@ private fun SendHero(onClick: () -> Unit) {
                     cubicTo(w * 0.30f, h * 0.24f, w * 0.64f, h * 0.58f, w * 1.05f, h * 0.26f)
                 },
                 listOf(Color.Transparent, Color(0xFF8B5CF6), Color(0xFFD946EF), Color.Transparent),
-                h * 0.032f
+                h * 0.044f
             )
 
-            // A soft glow around the band, then the band itself.
+            // A wide, soft halo bleeding into the background.
+            listOf(1.95f to 0.05f, 1.60f to 0.08f, 1.32f to 0.13f, 1.14f to 0.20f).forEach { (k, a) ->
+                drawCircle(
+                    color = Color(0xFF2FA8FF).copy(alpha = a),
+                    radius = r * k,
+                    center = c,
+                    style = Stroke(width = r * 0.30f)
+                )
+            }
             drawCircle(
                 brush = Brush.radialGradient(
-                    listOf(Color.Transparent, Color(0x333B82F6), Color(0x663B82F6), Color(0x223B82F6), Color.Transparent),
+                    listOf(Color(0x004FC3FF), Color(0x1F4FC3FF), Color(0x004FC3FF)),
                     center = c,
-                    radius = r * 1.42f
+                    radius = r * 1.9f
                 ),
-                radius = r * 1.42f,
+                radius = r * 1.9f,
                 center = c
             )
-            drawCircle(Color(0x2E4FC3FF), radius = r * 1.10f, center = c, style = Stroke(width = 26f))
-            drawCircle(Color(0x554FC3FF), radius = r * 1.05f, center = c, style = Stroke(width = 20f))
-            drawCircle(Color(0xE64FC3FF), radius = r * 1.03f, center = c, style = Stroke(width = 13f))
+            // The tube: a thin bright cyan band with a white-hot inner edge.
+            drawCircle(Color(0xCC7FE9FF), radius = r * 1.035f, center = c, style = Stroke(width = 10f))
+            drawCircle(Color(0xFFFFFFFF), radius = r * 1.005f, center = c, style = Stroke(width = 3.5f))
 
             // The two smaller planes, tilted, either side of the circle.
             drawPaperPlane(
@@ -439,12 +454,12 @@ private fun SendHero(onClick: () -> Unit) {
                 .clip(CircleShape)
                 .background(
                     Brush.radialGradient(
-                        listOf(Color(0xFF4A86F7), Color(0xFF1F55C9), Color(0xFF0C2A66)),
-                        center = Offset(230f, 110f),
+                        listOf(Color(0xFF16305F), Color(0xFF0B1E44), Color(0xFF050F26)),
+                        center = Offset(230f, 130f),
                         radius = 470f
                     )
                 )
-                .border(3.dp, Color(0xCC7DD3FC), CircleShape)
+                .border(1.5.dp, Color(0x667FE9FF), CircleShape)
                 .clickable(onClick = onClick)
         ) {
             Column(
@@ -527,7 +542,7 @@ private val tiles = listOf(
     TileSpec("إرسال الفيديوهات", "send:video", Color(0xFFF97316), Color(0xFFC2410C), R.drawable.ic_video),
     TileSpec("إدارة الملفات", "myfiles", Color(0xFF14B8A6), Color(0xFF0F766E), R.drawable.ic_folder),
     TileSpec("استقبال الملفات", "receive", Color(0xFFEC4899), Color(0xFFBE185D), R.drawable.ic_download),
-    TileSpec("مشاركة عبر الرابط", "send:docs", Color(0xFF2563EB), Color(0xFF1D4ED8), R.drawable.ic_link)
+    TileSpec("مشاركة عبر الرابط", "send:docs", Color(0xFF2563EB), Color(0xFF1D4ED8), R.drawable.ic_friends)
 )
 
 @Composable
@@ -539,9 +554,22 @@ private fun CategoryTiles(onOpen: (String) -> Unit) {
                     Column(
                         Modifier
                             .weight(1f)
+                            .shadow(
+                                elevation = 14.dp,
+                                shape = RoundedCornerShape(24.dp),
+                                ambientColor = tile.to.copy(alpha = 0.55f),
+                                spotColor = tile.to.copy(alpha = 0.75f)
+                            )
                             .clip(RoundedCornerShape(24.dp))
                             .background(Brush.linearGradient(listOf(tile.from, tile.to)))
-                            .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(24.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color.White.copy(alpha = 0.30f), Color.Transparent),
+                                    startY = 0f,
+                                    endY = 150f
+                                )
+                            )
+                            .border(1.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(24.dp))
                             .clickable { onOpen(tile.target) }
                             .padding(vertical = 16.dp, horizontal = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
