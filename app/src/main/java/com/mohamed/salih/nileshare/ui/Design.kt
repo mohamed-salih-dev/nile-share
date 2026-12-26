@@ -407,3 +407,25 @@ fun CircleCategory(
         )
     }
 }
+
+
+/** The two-tone wave his mockup puts behind the bottom bar. */
+@Composable
+fun WaveBackdrop(modifier: Modifier = Modifier) {
+    Canvas(modifier.fillMaxWidth().height(120.dp)) {
+        val w = size.width
+        val h = size.height
+        fun wave(top: Float, colour: Color) {
+            val path = androidx.compose.ui.graphics.Path().apply {
+                moveTo(0f, h * top)
+                cubicTo(w * 0.22f, h * (top - 0.30f), w * 0.58f, h * (top + 0.34f), w, h * (top - 0.06f))
+                lineTo(w, h)
+                lineTo(0f, h)
+                close()
+            }
+            drawPath(path, colour)
+        }
+        wave(0.34f, MockWave.copy(alpha = 0.30f))
+        wave(0.58f, MockWave.copy(alpha = 0.72f))
+    }
+}
